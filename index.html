@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pub golf</title>
+<meta name="description" content="Plan a pub golf course anywhere: draw a circle on the map, get a 9-hole bar crawl from real Google ratings, and keep score as you play.">
+<meta name="theme-color" content="#1d6b3b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1e8,#0d1a12);--card:light-dark(#fff,#16281c);--ink:light-dark(#14231a,#eef3ec);--mute:light-dark(#5b6b60,#9db0a2);--green:#1d6b3b;--deep:light-dark(#1d6b3b,#0f3a21);--flag:#ffd23f;--red:#d2402a;--line:light-dark(#e2ddd0,#26402e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",system-ui,sans-serif;line-height:1.05;margin:0}
+header{background:var(--deep);color:#fff;padding:20px 16px 0;position:relative;overflow:hidden}
+header .in{max-width:720px;margin:auto;position:relative}
+header h1{font-size:44px}
+header p{margin:4px 0 14px;color:#cfe6d6}
+header svg{position:absolute;right:-6px;top:-4px;width:110px;height:110px;opacity:.95}
+nav{display:flex;gap:4px;max-width:720px;margin:auto}
+nav button{flex:1;background:transparent;color:#cfe6d6;border:0;border-radius:10px 10px 0 0;padding:12px 4px;font:600 17px Barlow,sans-serif;min-height:48px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{max-width:720px;margin:auto;padding:16px 16px 60px}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+label{display:block;font-weight:600;margin:12px 0 6px}
+input,select,textarea{width:100%;font:16px Barlow,sans-serif;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+textarea{min-height:120px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+button{font:600 16px Barlow,sans-serif;cursor:pointer}
+.btn{display:block;background:var(--green);color:#fff;border:0;border-radius:12px;padding:14px 18px;min-height:48px;width:100%;margin-top:14px;text-align:center;text-decoration:none;font-weight:600}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+.sum{display:flex;gap:8px;margin:0 0 14px}
+.sum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.sum b{display:block;font:700 30px "Barlow Condensed",sans-serif}
+.sum span{color:var(--mute);font-size:14px}
+.hole{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:start}
+.num{width:52px;height:52px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font:700 26px "Barlow Condensed",sans-serif;position:relative;border:0;cursor:pointer}
+.num::after{content:"";position:absolute;top:-8px;right:-2px;border-left:14px solid var(--flag);border-top:7px solid transparent;border-bottom:7px solid transparent}
+.hole h3{font-size:24px}
+.meta{color:var(--mute);font-size:14px}
+.drink{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg)}
+.par{font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
+.haz{margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--flag) 30%,transparent);font-size:15px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.acts a,.acts button{flex:1 1 120px;text-align:center;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);text-decoration:none;font:600 15px Barlow,sans-serif;min-height:44px}
+.walk{color:var(--mute);font-size:14px;padding:0 0 10px 18px;margin:-4px 0 8px 24px;border-left:3px dotted var(--green)}
+.note{color:var(--mute);font-size:14px}
+.err{color:var(--red);font-weight:600}
+.playhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.playhead button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px}
+.playhead div{flex:1;text-align:center}
+.playhead h2{font-size:34px}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.pl:first-of-type{border-top:0}
+.pl b{font-size:18px}
+.ctr{display:flex;align-items:center;gap:6px}
+.ctr button{width:48px;height:48px;border-radius:12px;border:0;background:var(--green);color:#fff;font-size:24px}
+.ctr output{width:40px;text-align:center;font:700 30px "Barlow Condensed",sans-serif}
+.pens{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.pens button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px;min-height:40px}
+.board{display:grid;gap:6px}
+.lb{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.lb .rel{font:700 22px "Barlow Condensed",sans-serif;min-width:44px;text-align:end}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:6px;text-align:center;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:start}
+.chip{display:inline-block;background:var(--green);color:#fff;border-radius:999px;padding:2px 10px;font-size:14px;margin:2px}
+.chip button{background:none;border:0;color:#fff;padding:0 0 0 6px;font-size:16px}
+ul{padding-left:20px}
+.gmap{margin:0 0 12px;font-size:18px;background:#1a73e8}
+.gmap small{display:block;font-weight:400;font-size:14px;opacity:.9}
+.star{color:light-dark(#9a6b00,var(--flag));font-weight:600}
+.map{height:380px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:light-dark(#dfeedd,#12261a)}
+#cmap{height:300px;margin-bottom:14px}
+input[type=range]{padding:0;min-height:44px;accent-color:var(--green)}
+gmp-place-autocomplete{width:100%;color-scheme:light}
+.pin{background:var(--green);color:#fff;border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font:700 16px "Barlow Condensed",sans-serif;box-shadow:0 2px 6px #0005}
+.pin.on{background:#ffd23f;color:#14231a}
+.sight{background:#ffd23f;color:#14231a;border:2px solid #fff;border-radius:6px;padding:0 5px;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px #0006;white-space:nowrap}
+.walk a{color:inherit;font-weight:600}
+.dot{width:14px;height:14px;border-radius:50%;background:#1d6b3b;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.dot.out{background:#8a948c;width:10px;height:10px}
+.iw{font:15px/1.4 Barlow,sans-serif;color:#14231a;max-width:220px}.iw b{font-size:16px}.iw a{color:#1a73e8}
+dialog{border:0;border-radius:16px;padding:20px;max-width:420px;width:calc(100% - 32px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+@media(prefers-reduced-motion:no-preference){.ctr button{transition:transform .1s}.ctr button:active{transform:scale(.92)}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<svg viewBox="0 0 100 100" aria-hidden="true"><line x1="40" y1="10" x2="40" y2="92" stroke="#fff" stroke-width="3"/><path d="M42 12 L82 24 L42 36Z" fill="#ffd23f"/><ellipse cx="40" cy="92" rx="22" ry="5" fill="#0006"/><path d="M60 66h18l-2 24h-14z" fill="#f2b632" stroke="#fff" stroke-width="2"/><path d="M60 66c2-6 16-6 18 0" fill="#fff"/></svg>
+<h1>Pub golf</h1>
+<p id="sub">Build a course, then keep score hole by hole.</p>
+</div>
+<nav role="tablist">
+<button role="tab" id="t-course" aria-selected="true">Course</button>
+<button role="tab" id="t-play" aria-selected="false">Play</button>
+<button role="tab" id="t-new" aria-selected="false">New</button>
+<button role="tab" id="t-rules" aria-selected="false">Rules</button>
+</nav></header>
+
+<main>
+<section id="v-course">
+<div id="routes"></div>
+<div id="cmap" class="map" hidden></div>
+<div class="sum" id="sum"></div>
+<div id="holes"></div>
+<p class="note" id="srcnote"></p>
+</section>
+
+<section id="v-play" hidden>
+<div class="card">
+<div class="playhead"><button id="prev" aria-label="Previous hole">‹</button><div><h2 id="ph"></h2><div class="meta" id="pm"></div></div><button id="next" aria-label="Next hole">›</button></div>
+<div id="players"></div>
+</div>
+<div class="card"><h3 style="font-size:24px">Leaderboard</h3><div class="board" id="board"></div></div>
+<div class="card"><h3 style="font-size:24px">Golfers</h3>
+<div id="chips" style="margin:8px 0"></div>
+<div class="row"><input id="pname" placeholder="Add a golfer" maxlength="20"><button class="btn" id="padd" style="margin-top:0;flex:0 0 100px">Add</button></div></div>
+<div class="card"><h3 style="font-size:24px">Full scorecard</h3><div class="scroll" id="grid"></div>
+<button class="btn alt" id="reset">Clear all scores</button></div>
+</section>
+
+<section id="v-new" hidden>
+<div class="card" id="keycard" hidden>
+<h2 style="font-size:30px">Connect Google Maps</h2>
+<p>This site needs a Google Maps API key to show the map and find bars. Add it to <code>config.js</code> in the GitHub repository so it works for everyone, or paste it here to use it on this phone only.</p>
+<label for="keyin">Google Maps API key</label>
+<input id="keyin" autocomplete="off" spellcheck="false" placeholder="AIza…">
+<button class="btn" id="keysave">Use this key</button>
+<p class="note">The README in the repository explains how to create a key.</p>
+</div>
+<div class="card" id="buildcard">
+<h2 style="font-size:30px">Build a course</h2>
+<label>Where are you playing?</label>
+<div id="acwrap"></div>
+<div class="row">
+<div><label for="nholes">Holes</label><select id="nholes"><option>6</option><option selected>9</option><option>12</option><option>18</option></select></div>
+<div><label for="vibe">Bars</label><select id="vibe"><option value="mix">Pubs and bars</option><option value="pub">Pubs only</option><option value="cocktail">Cocktail bars</option><option value="wine">Wine bars</option></select></div>
+</div>
+<label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="sightson" checked style="width:22px;min-height:22px"> Walk past cool landmarks on the way (small detours only)</label>
+<p class="note" style="margin-top:14px">Drag the circle to move it and drag its edge to resize it. Bars come from Google Maps, inside the circle only.</p>
+<div id="nmap" class="map"></div>
+<label for="mrad">Circle radius <output id="mradv"></output></label>
+<input type="range" id="mrad" min="200" max="5000" step="50" value="1000">
+<button class="btn" id="go">Find bars and build course</button>
+<p id="status" class="note" role="status"></p>
+</div>
+<div class="card">
+<h3 style="font-size:24px">Or type your own bars</h3>
+<p class="note">One bar per line, in the order you'll visit them. Add the address after a comma if you like.</p>
+<textarea id="manual" placeholder="The Crown, 12 High St&#10;Red Lion, 4 Market Sq"></textarea>
+<input id="mcity" placeholder="City (for map links)" style="margin-top:8px">
+<button class="btn alt" id="mgo">Use these bars</button>
+</div>
+</section>
+
+<section id="v-rules" hidden>
+<div class="card">
+<h2 style="font-size:30px">How to play</h2>
+<ul>
+<li>Each hole is a bar with a set drink. Par is how many sips it should take.</li>
+<li>Every sip is a stroke. Finish the drink, then move on to the next hole.</li>
+<li>Penalty strokes get added to that hole. Lowest total wins.</li>
+<li>Hazards change the rules for one hole.</li>
+</ul>
+<h3 style="font-size:22px;margin-top:14px">Penalties</h3><ul id="penlist"></ul>
+<h3 style="font-size:22px">Bonuses</h3><ul id="bonlist"></ul>
+<h3 style="font-size:22px">House rules</h3>
+<ul><li>Golf attire encouraged: polos, visors, argyle.</li><li>Drink a glass of water at every hole and tip your bartenders.</li><li>Anyone can retire to the clubhouse at any time, no questions asked.</li><li>Plan your ride home before you tee off.</li></ul>
+<h3 style="font-size:22px">How courses are chosen</h3>
+<ul><li>70% Google star rating, adjusted so a bar with a handful of reviews can't beat a well-loved one.</li><li>30% short walks, or in European cities, visiting the most popular neighbourhoods inside your circle.</li><li>Every drink is one the bar serves, according to Google.</li><li>If a well-reviewed landmark is less than about 4 minutes out of the way between two holes, the route walks past it.</li></ul>
+</div>
+</section>
+</main>
+
+<dialog id="dlg"><h3 style="font-size:24px" id="dlgt">Change drink</h3><div id="dlgb"></div><button class="btn alt" id="dlgx">Close</button></dialog>
+
+<script src="config.js"></script>
+<script>
+{
+// ---------- rules ----------
+const DRINKS=[["Pint of beer",3],["Glass of wine",2],["Shot",1],["Pint of cider",3],["Spirit and mixer",2],["Pint of stout",4],["Shot",1],["Cocktail",2],["Pint of lager",3]];
+const MENU=[["Pint of beer",3],["Pint of lager",3],["Pint of stout",4],["Pint of cider",3],["Half pint",2],["Glass of wine",2],["Spirit and mixer",2],["Cocktail",2],["Shot",1],["Bottle of beer",3],["Jägerbomb",1],["Pitcher (shared)",5]];
+const PENS=[["Spill",1],["Bathroom",2],["Forfeit",5]];
+const PENTXT=[["Spilling your drink","+1"],["Bathroom break","+2"],["Not finishing a drink","+5"],["Getting refused service","+5 and skip the hole"]];
+const BONTXT=[["Hole in one: finish the drink in a single sip","−1"],["Best dressed, voted at the last hole","−2"]];
+const HAZ=["Water hazard: no bathroom break at this hole","Sand trap: drink with your other hand","Bunker: no talking until your glass is empty","Out of bounds: no hands on the bar","Dog-leg: everyone swaps seats before the first sip","Rough: first sip standing on one foot"];
+const EUROPE=new Set("AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS SE SI SK SM UA VA XK".split(" "));
+const KEY="pubgolf.v1",KEYKEY="pubgolf.gkey";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ALL=["beer","stout","cider","wine","spirits","cocktails"];
+const sample0={city:"Dublin, Ireland",source:"sample",bars:[["Mulligan's","8 Poolbeg St",53.3466,-6.2553],["The Palace Bar","21 Fleet St",53.3459,-6.2590],["The Temple Bar","47 Temple Bar",53.3455,-6.2643],["The Stag's Head","1 Dame Ct",53.3436,-6.2643],["The Long Hall","51 South Great George's St",53.3418,-6.2652],["Grogan's","15 South William St",53.3415,-6.2622],["Davy Byrnes","21 Duke St",53.3412,-6.2592],["Kehoe's","9 South Anne St",53.3408,-6.2595],["O'Donoghue's","15 Merrion Row",53.3385,-6.2540]].map(([name,address,lat,lon])=>({name,address,lat,lon}))};
+
+// ---------- state ----------
+let S;
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.course)S=fresh(sample0,9);}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function fresh(src,n){const route=src.source==="manual"?src.bars.slice(0,n):plan(src.bars,n,src.areas,src.lim);const spare=src.bars.filter(b=>!route.includes(b));
+ return{city:src.city,source:src.source,areas:src.areas||null,lim:src.lim||null,spare,cur:0,players:S?.players?.map(p=>({name:p.name,s:{},p:{}}))||[{name:"Golfer 1",s:{},p:{}},{name:"Golfer 2",s:{},p:{}}],course:makeCourse(route)}}
+
+// ---------- drinks ----------
+const CAT={"Pint of beer":"beer","Pint of lager":"beer","Half pint":"beer","Bottle of beer":"beer","Pitcher (shared)":"beer","Pint of stout":"stout","Pint of cider":"cider","Glass of wine":"wine","Spirit and mixer":"spirits","Shot":"spirits","Jägerbomb":"spirits","Cocktail":"cocktails"};
+const serves=(b,d)=>!b.serves?.length||b.serves.includes(CAT[d]);
+// Keep the planned drink if the bar serves it, else the served drink with the closest par (avoiding a repeat of the last hole).
+function fitDrink(b,want,prev){if(serves(b,want[0]))return want;const opts=MENU.filter(([n])=>serves(b,n));if(!opts.length)return want;
+ opts.sort((x,y)=>Math.abs(x[1]-want[1])-Math.abs(y[1]-want[1])||(x[0]===prev)-(y[0]===prev));return opts[0]}
+function setDrink(h,prev){const[d,p]=fitDrink(h.bar,h.want,prev);h.drink=d;h.par=p}
+function makeCourse(route){const hz=new Set();while(hz.size<Math.min(3,Math.floor(route.length/3)))hz.add(Math.floor(Math.random()*route.length));
+ const C=route.map((b,i)=>({bar:b,want:DRINKS[i%DRINKS.length],hazard:hz.has(i)?HAZ[Math.floor(Math.random()*HAZ.length)]:""}));
+ C.forEach((h,i)=>setDrink(h,C[i-1]?.drink));return C}
+// Google only says beer / wine / cocktails. Beer covers stout and cider; cocktails imply spirits; a beer-only answer still counts spirits as served.
+function servesFrom(p){const B=p.servesBeer,W=p.servesWine,C=p.servesCocktails;if(B==null&&W==null&&C==null)return[];
+ const s=[];if(B!==false)s.push("beer","stout","cider");if(W!==false)s.push("wine");if(C!==false)s.push("spirits","cocktails");else if(B)s.push("spirits");return s.length===ALL.length?[]:s}
+
+// ---------- distance + route choice ----------
+const has=b=>b&&isFinite(b.lat)&&isFinite(b.lon)&&b.lat!==null;
+const hav=(a,b)=>{if(!has(a)||!has(b))return null;const R=6371000,r=Math.PI/180,dp=(b.lat-a.lat)*r,dl=(b.lon-a.lon)*r;const h=Math.sin(dp/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const plen=p=>p.reduce((s,b,i)=>i?s+(hav(p[i-1],b)||0):0,0);
+const mid=p=>({lat:p.reduce((s,b)=>s+b.lat,0)/p.length,lon:p.reduce((s,b)=>s+b.lon,0)/p.length});
+// Course choice: 70% average bar rating, 30% short walking (or neighbourhood spread in Europe).
+const W_RATE=.7,W_DIST=.3,MAX_LEG=1000,MAX_LEG_EU=1500; // metres straight-line; longer legs are heavily penalised
+const order=p=>{let imp=true;while(imp){imp=false;for(let i=1;i<p.length-1;i++)for(let j=i+1;j<p.length;j++){const q=p.slice(0,i).concat(p.slice(i,j+1).reverse(),p.slice(j+1));if(plen(q)+1e-6<plen(p)){p=q;imp=true}}}return p};
+// In European cities (areas given) the 30% is for covering popular neighbourhoods instead of short walks:
+// each neighbourhood counts for up to 2 bars, weighted by its popularity, against the best spread possible.
+function scorer(pts,n,areas,lim){const known=pts.map(b=>b.adj??b.rating).filter(r=>r>=1&&r<=5),avg=known.length?known.reduce((a,b)=>a+b,0)/known.length:3.5;
+ const r=b=>{const v=b.adj??b.rating;return v>=1&&v<=5?v:avg},rs=pts.map(r).sort((a,b)=>b-a),mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+ const rBest=mean(rs.slice(0,n)),rWorst=mean(rs.slice(-n));
+ let lBest=1/0;for(const st of pts){let p=[st],pool=pts.filter(b=>b!==st);while(p.length<n){pool.sort((a,b)=>hav(p[p.length-1],a)-hav(p[p.length-1],b));p.push(pool.shift())}lBest=Math.min(lBest,plen(order(p)))}
+ const slots=areas?Object.values(areas).flatMap(v=>[v/2,v/2]).sort((a,b)=>b-a).slice(0,n):[],sBest=slots.reduce((a,b)=>a+b,0)||1;
+ const cover=p=>{const c={};for(const b of p)if(areas[b.area])c[b.area]=(c[b.area]||0)+1;return Object.entries(c).reduce((s,[a,k])=>s+areas[a]*Math.min(k,2)/2,0)/sBest};
+ const f=p=>{const L=plen(p),R=mean(p.map(r));const rs=rBest>rWorst?(R-rWorst)/(rBest-rWorst):1,ds=L>0?Math.min(1,lBest/L):1;
+  const cv=areas?cover(p):ds,cap=areas?MAX_LEG_EU:MAX_LEG;
+  let over=0;for(let i=1;i<p.length;i++)over+=Math.max(0,hav(p[i-1],p[i])-cap);
+  if(lim?.r){const c=lim.c||mid(p);for(const b of p)over+=4*Math.max(0,hav(c,b)-lim.r)}
+  return{score:W_RATE*rs+W_DIST*cv-over/250,rs,ds:cv}};
+ f.r=r;f.rMin=rs[rs.length-1];f.rMax=rs[0];return f}
+function plan(bars,n,areas,lim){const pts=bars.filter(has);if(pts.length<n)return bars.slice(0,n);
+ const f=scorer(pts,n,areas,lim),span=(f.rMax-f.rMin)||1,legs=[];for(const a of pts)for(const b of pts)if(a!==b)legs.push(hav(a,b));legs.sort((a,b)=>a-b);const med=legs[legs.length>>1]||1;
+ let best=null,bs=-1/0;const consider=p=>{p=order(p);const v=f(p).score;if(v>bs){bs=v;best=p}};
+ for(const st of pts)for(const lam of[0,.3,.5,.7,.9]){let p=[st],pool=pts.filter(b=>b!==st);
+  while(p.length<n){const last=p[p.length-1];pool.sort((a,b)=>(lam*(f.r(b)-f.rMin)/span-(1-lam)*hav(last,b)/med)-(lam*(f.r(a)-f.rMin)/span-(1-lam)*hav(last,a)/med));p.push(pool.shift())}
+  consider(p)}
+ if(areas){const by=Object.keys(areas).sort((a,b)=>areas[b]-areas[a]).map(a=>pts.filter(b=>b.area===a).sort((x,y)=>f.r(y)-f.r(x)));const p=[];
+  for(let k=0;p.length<n&&k<n;k++)for(const g of by)if(g[k]&&p.length<n)p.push(g[k]);
+  for(const b of pts.slice().sort((x,y)=>f.r(y)-f.r(x)))if(p.length<n&&!p.includes(b))p.push(b);consider(p)}
+ let imp=true;while(imp){imp=false;const out=pts.filter(b=>!best.includes(b));
+  for(let i=0;i<best.length&&!imp;i++)for(const o of out){const p=order(best.map((b,k)=>k===i?o:b));if(f(p).score>bs+1e-9){bs=f(p).score;best=p;imp=true;break}}}
+ return best}
+
+// ---------- links ----------
+const walk=m=>{if(m==null)return"";const w=m*1.3;return`about ${w<1000?Math.round(w/10)*10+" m":(w/1000).toFixed(1)+" km"} · ${Math.max(1,Math.round(w/80))} min walk`};
+const km=m=>m>=1000?(m/1000).toFixed(m%1000?1:0)+" km":Math.round(m)+" m";
+const q=b=>[b.name,b.address,b.gid?"":S.city].filter(Boolean).join(", ");
+const mapUrl=b=>b.url&&/^https:\/\//.test(b.url)?b.url:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q(b))+(b.gid?"&query_place_id="+encodeURIComponent(b.gid):"");
+function legUrl(bs){const u=new URLSearchParams({api:1,travelmode:"walking",origin:q(bs[0]),destination:q(bs[bs.length-1])});
+ if(bs[0].gid)u.set("origin_place_id",bs[0].gid);if(bs[bs.length-1].gid)u.set("destination_place_id",bs[bs.length-1].gid);
+ if(bs.length>2){u.set("waypoints",bs.slice(1,-1).map(q).join("|"));if(bs.every(b=>b.gid))u.set("waypoint_place_ids",bs.slice(1,-1).map(b=>b.gid).join("|"))}
+ return"https://www.google.com/maps/dir/?"+u}
+function routeLinks(){const L=legSights(),st=[];S.course.forEach((h,i)=>{if(L[i])st.push({...L[i],sight:1});st.push({...h.bar,hole:i+1})});
+ const n=st.length,out=[];if(n<2)return out;const parts=Math.ceil((n-1)/9),per=Math.ceil((n-1)/parts);
+ for(let a=0;a<n-1;a+=per){const b=Math.min(n-1,a+per),seg=st.slice(a,b+1),hs=seg.filter(x=>x.hole).map(x=>x.hole);out.push({a:hs[0],b:hs[hs.length-1],url:legUrl(seg)})}return out}
+// Landmarks: for each walk between holes, the best-loved landmark that adds at most SIGHT_DETOUR metres (straight-line).
+const SIGHT_DETOUR=250,SIGHT_MIN_RATING=4.2,SIGHT_MIN_REVIEWS=150;
+function legSights(){const out=[],used=new Set(),C=S.course;if(!S.sights?.length||S.noSights)return C.map(()=>null);
+ for(let i=0;i<C.length;i++){if(!i){out.push(null);continue}const a=C[i-1].bar,b=C[i].bar,base=hav(a,b);let best=null,bv=-1/0;
+  for(const x of S.sights){if(used.has(x.gid))continue;const d=hav(a,x)+hav(x,b)-base;if(d>SIGHT_DETOUR)continue;const v=x.rating+Math.log10(1+x.count)/2-d/500;if(v>bv){bv=v;best={...x,detour:d}}}
+  if(best)used.add(best.gid);out.push(best)}return out}
+const todayHours=b=>{const w=b.hours;if(!Array.isArray(w)||w.length!==7)return"";return String(w[(new Date().getDay()+6)%7])};
+
+// ---------- render ----------
+const rated=()=>S.course.some(h=>h.bar.rating>0);
+function renderCourse(){const C=S.course,par=C.reduce((s,h)=>s+h.par,0);let dist=0;C.forEach((h,i)=>{if(i)dist+=hav(C[i-1].bar,h.bar)||0});
+ $("sub").textContent=S.city||"Your course";
+ $("sum").innerHTML=`<div><b>${C.length}</b><span>holes</span></div><div><b>${par}</b><span>par</span></div><div><b>${dist?(dist*1.3/1000).toFixed(1):"–"}</b><span>km walk</span></div>${rated()?`<div><b>${(C.reduce((s,h)=>s+(h.bar.rating||0),0)/C.filter(h=>h.bar.rating).length).toFixed(1)}</b><span>avg ★</span></div>`:""}`;
+ const LS=legSights();
+ $("holes").innerHTML=C.map((h,i)=>{const b=h.bar,d=i?hav(C[i-1].bar,b):null,hrs=todayHours(b),x=LS[i];return`${i&&d!=null?`<div class="walk">${x?walk(hav(C[i-1].bar,x)+hav(x,b)):walk(d)}${x?`<br>On the way: <a href="${esc(mapUrl(x))}" target="_blank" rel="noopener">★ ${esc(x.name)}</a> <span>(${x.rating.toFixed(1)}${x.type?", "+esc(x.type.toLowerCase()):""}, adds about ${Math.max(1,Math.round(x.detour*1.3/80))} min)</span>`:""}</div>`:""}<div class="card hole" id="hole${i}"><button class="num" data-pin="${i}" aria-label="Show hole ${i+1} on the map">${i+1}</button><div>
+ <h3>${esc(b.name)}</h3><div class="meta">${b.rating?`<span class="star">★ ${Number(b.rating).toFixed(1)}</span>${b.count?` (${Number(b.count).toLocaleString()})`:""} · `:""}${b.area?`<b>${esc(b.area)}</b> · `:""}${esc(b.address||"")}</div>
+ ${hrs?`<div class="meta">Today: ${esc(hrs.replace(/^[^:]+:\s*/,""))}</div>`:""}
+ <div class="drink"><span>${esc(h.drink)}${h.want&&h.want[0]!==h.drink?`<br><small class="meta">Swapped from ${esc(h.want[0].toLowerCase())}, which Google says they don't serve</small>`:""}</span><span class="par">Par ${h.par}</span></div>
+ ${b.serves?.length?`<div class="meta" style="margin-top:6px">Serves ${esc(b.serves.join(", "))}</div>`:""}
+ ${h.hazard?`<div class="haz">${esc(h.hazard)}</div>`:""}
+ <div class="acts"><a href="${esc(mapUrl(b))}" target="_blank" rel="noopener">Google Maps</a><button data-dr="${i}">Change drink</button>${S.spare?.length?`<button data-sw="${i}">Swap bar</button>`:""}</div></div></div>`}).join("");
+ const RL=routeLinks();$("routes").innerHTML=RL.map(r=>`<a class="btn gmap" href="${esc(r.url)}" target="_blank" rel="noopener">${RL.length>1?`Holes ${r.a}–${r.b} in Google Maps`:`Open all ${S.course.length} holes in Google Maps`}<small>Walking directions, in hole order${LS.some(Boolean)?", via landmarks":""}</small></a>`).join("");
+ const areas=[...new Set(C.map(h=>h.bar.area).filter(Boolean))];
+ $("srcnote").textContent=S.source==="sample"?"Sample course for Dublin. Build your own on the New tab.":S.source==="google"?`Bars, ratings, hours and drinks from Google Maps. Inside your ${km(S.lim.r)} circle. Course chosen 70% on ratings and 30% on ${S.areas?`visiting popular neighbourhoods (${areas.join(", ")})`:"short walks"}. Walking distances are straight-line estimates.`:"";
+ drawCourseMap()}
+const tot=(p,i)=>(p.s[i]||0)+(p.p[i]||0);
+function renderPlay(){const C=S.course,i=S.cur,h=C[i];
+ $("ph").textContent=`Hole ${i+1} · Par ${h.par}`;$("pm").textContent=`${h.bar.name} · ${h.drink}${h.hazard?" · "+h.hazard:""}`;
+ $("prev").disabled=i===0;$("next").disabled=i===C.length-1;
+ $("players").innerHTML=S.players.length?S.players.map((p,k)=>`<div class="pl"><div><b>${esc(p.name)}</b><div class="meta">${p.p[i]?`${p.s[i]||0} sips + ${p.p[i]} penalty`:"Sips this hole"}</div></div>
+ <div class="ctr"><button data-k="${k}" data-d="-1" aria-label="One fewer sip for ${esc(p.name)}">−</button><output>${tot(p,i)}</output><button data-k="${k}" data-d="1" aria-label="One more sip for ${esc(p.name)}">+</button></div>
+ <div class="pens">${PENS.map(([n,v])=>`<button data-k="${k}" data-pen="${v}">${n} +${v}</button>`).join("")}<button data-k="${k}" data-pen="-1">Bonus −1</button>${p.p[i]?`<button data-k="${k}" data-pen="0">Clear penalties</button>`:""}</div></div>`).join(""):`<p class="note">Add golfers below to start scoring.</p>`;
+ const played=p=>C.map((_,j)=>j).filter(j=>p.s[j]||p.p[j]);
+ const rows=S.players.map(p=>{const pl=played(p);const t=pl.reduce((s,j)=>s+tot(p,j),0),pp=pl.reduce((s,j)=>s+C[j].par,0);return{n:p.name,t,rel:t-pp,h:pl.length}}).sort((a,b)=>(!a.h-!b.h)||a.rel-b.rel||a.t-b.t);
+ $("board").innerHTML=rows.length?rows.map((r,k)=>`<div class="lb"><b>${k+1}</b><span>${esc(r.n)} <span class="meta">· ${r.h} holes</span></span><span class="meta">${r.t} strokes</span><span class="rel">${r.h?(r.rel>0?"+"+r.rel:r.rel===0?"E":r.rel):"–"}</span></div>`).join(""):`<p class="note">No golfers yet.</p>`;
+ $("chips").innerHTML=S.players.map((p,k)=>`<span class="chip">${esc(p.name)}<button data-rm="${k}" aria-label="Remove ${esc(p.name)}">×</button></span>`).join("");
+ $("grid").innerHTML=`<table><tr><th>Hole</th>${C.map((_,j)=>`<th>${j+1}</th>`).join("")}<th>Tot</th></tr><tr><td>Par</td>${C.map(h=>`<td>${h.par}</td>`).join("")}<td>${C.reduce((s,h)=>s+h.par,0)}</td></tr>${S.players.map(p=>`<tr><td>${esc(p.name)}</td>${C.map((_,j)=>`<td>${p.s[j]||p.p[j]?tot(p,j):""}</td>`).join("")}<td><b>${C.reduce((s,_,j)=>s+tot(p,j),0)}</b></td></tr>`).join("")}</table>`;}
+function render(){renderCourse();renderPlay();save()}
+
+function tab(name){for(const t of["course","play","new","rules"]){$("t-"+t).setAttribute("aria-selected",t===name);$("v-"+t).hidden=t!==name}window.scrollTo(0,0);if(name==="new")initNewMap()}
+["course","play","new","rules"].forEach(t=>$("t-"+t).onclick=()=>tab(t));
+
+$("holes").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.pin!=null){focusHole(+b.dataset.pin);return}
+ if(b.dataset.sw!=null){const i=+b.dataset.sw,h=S.course[i],route=S.course.map(x=>x.bar),all=route.concat(S.spare);
+  let k=0;if(all.every(has)){const f=scorer(all,route.length,S.areas,S.lim);let bv=-1/0;S.spare.forEach((c,j)=>{const v=f(route.map((x,m)=>m===i?c:x)).score;if(v>bv){bv=v;k=j}})}
+  const nb=S.spare.splice(k,1)[0];S.spare.push(h.bar);h.bar=nb;h.want=h.want||[h.drink,h.par];setDrink(h,S.course[i-1]?.drink);render()}
+ if(b.dataset.dr!=null){const i=+b.dataset.dr;$("dlgt").textContent=`Hole ${i+1} drink`;const bb=S.course[i].bar;$("dlgb").innerHTML=MENU.map(([n,p],k)=>serves(bb,n)?`<button class="btn alt" data-m="${k}" style="margin-top:8px">${esc(n)} · par ${p}</button>`:"").join("")+(MENU.some(([n])=>!serves(bb,n))?`<p class="note">Only drinks this bar serves are listed.</p>`:"");$("dlg").dataset.i=i;$("dlg").showModal()}};
+$("dlgb").onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;const h=S.course[+$("dlg").dataset.i],[n,p]=MENU[+b.dataset.m];h.drink=n;h.par=p;h.want=[n,p];$("dlg").close();render()};
+$("dlgx").onclick=()=>$("dlg").close();
+$("players").onclick=e=>{const b=e.target.closest("button");if(!b)return;const p=S.players[+b.dataset.k],i=S.cur;
+ if(b.dataset.d)p.s[i]=Math.max(0,(p.s[i]||0)+ +b.dataset.d);
+ if(b.dataset.pen!=null){const v=+b.dataset.pen;p.p[i]=v===0?0:(p.p[i]||0)+v}render()};
+$("prev").onclick=()=>{S.cur=Math.max(0,S.cur-1);render()};
+$("next").onclick=()=>{S.cur=Math.min(S.course.length-1,S.cur+1);render()};
+const addP=()=>{const n=$("pname").value.trim();if(!n)return;S.players.push({name:n,s:{},p:{}});$("pname").value="";render()};
+$("padd").onclick=addP;$("pname").onkeydown=e=>{if(e.key==="Enter")addP()};
+$("chips").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){S.players.splice(+b.dataset.rm,1);render()}};
+let armed=false;$("reset").onclick=()=>{if(!armed){armed=true;$("reset").textContent="Tap again to clear every score";setTimeout(()=>{armed=false;$("reset").textContent="Clear all scores"},3000);return}S.players.forEach(p=>{p.s={};p.p={}});S.cur=0;armed=false;$("reset").textContent="Clear all scores";render()};
+$("mgo").onclick=()=>{const bars=$("manual").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const [name,...r]=l.split(",");return{name:name.trim(),address:r.join(",").trim()}});
+ if(bars.length<2){$("status").innerHTML=`<span class="err">Add at least two bars.</span>`;return}
+ S=fresh({city:$("mcity").value.trim(),source:"manual",bars},bars.length);render();tab("course")};
+
+// ---------- Google Maps ----------
+const CFG=window.PUBGOLF_CONFIG||{};
+let gkey=CFG.googleMapsApiKey||"";try{gkey=gkey||localStorage.getItem(KEYKEY)||""}catch(e){}
+let G=null,gErr="";
+function bootstrap(key){(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key,v:"weekly"})}
+window.gm_authFailure=()=>{gErr="Google refused the API key. Check that it's correct, that Maps JavaScript API and Places API (New) are enabled, and that the key allows this website.";$("status").innerHTML=`<span class="err">${esc(gErr)}</span>`;$("keycard").hidden=false};
+async function maps(){if(G)return G;if(!gkey)throw new Error("Add a Google Maps API key first.");bootstrap(gkey);
+ const[m,p,mk,core]=await Promise.all(["maps","places","marker","core"].map(l=>google.maps.importLibrary(l)));G={...m,...p,...mk,...core};return G}
+$("keycard").hidden=!!gkey;
+$("keysave").onclick=()=>{const k=$("keyin").value.trim();if(!k)return;try{localStorage.setItem(KEYKEY,k)}catch(e){}location.reload()};
+
+// New tab: autocomplete + circle
+let nmap=null,circle=null,found=[],markers=[],nmapP=null;
+const circ=()=>S.circ||{lat:51.5136,lon:-0.1340,r:1000};
+function initNewMap(){if(nmapP||!gkey)return;nmapP=(async()=>{try{const g=await maps();const c=circ();
+  nmap=new g.Map($("nmap"),{center:{lat:c.lat,lng:c.lon},zoom:14,mapId:CFG.mapId||"DEMO_MAP_ID",gestureHandling:"greedy",streetViewControl:false,mapTypeControl:false,fullscreenControl:false});
+  circle=new g.Circle({map:nmap,center:{lat:c.lat,lng:c.lon},radius:c.r,editable:true,draggable:true,fillColor:"#ffd23f",fillOpacity:.2,strokeColor:"#c99a00",strokeWeight:3});
+  const sync=()=>{const ce=circle.getCenter(),r=Math.round(circle.getRadius());S.circ={lat:ce.lat(),lon:ce.lng(),r};$("mrad").value=Math.min(5000,r);$("mradv").textContent=km(r);paintFound()};
+  circle.addListener("radius_changed",sync);circle.addListener("center_changed",sync);circle.addListener("dragend",save);sync();
+  nmap.addListener("click",e=>{circle.setCenter(e.latLng);save()});
+  const ac=new g.PlaceAutocompleteElement();ac.id="ac";$("acwrap").append(ac);
+  ac.addEventListener("gmp-select",async({placePrediction})=>{const pl=placePrediction.toPlace();await pl.fetchFields({fields:["displayName","formattedAddress","location","viewport"]});
+   S.place=pl.formattedAddress||pl.displayName||"";if(pl.viewport)nmap.fitBounds(pl.viewport);else nmap.setCenter(pl.location);
+   circle.setCenter(pl.location);const v=pl.viewport;let r=1000;if(v){const ne=v.getNorthEast(),sw=v.getSouthWest();r=Math.min(1500,Math.max(500,hav({lat:ne.lat(),lon:ne.lng()},{lat:sw.lat(),lon:sw.lng()})/4))}circle.setRadius(Math.round(r/50)*50);nmap.setZoom(Math.max(13,Math.min(16,nmap.getZoom())));save()});
+ }catch(e){$("status").innerHTML=`<span class="err">${esc(gErr||e.message)}</span>`;nmapP=null}})()}
+$("mrad").oninput=()=>{circle?.setRadius(+$("mrad").value)};$("mrad").onchange=save;
+function paintFound(){if(!circle)return;const c=S.circ;for(const m of markers){const on=hav(c,m.bar)<=c.r;m.content.className="dot"+(on?"":" out")}}
+function clearFound(){for(const m of markers)m.map=null;markers=[]}
+function showFound(g){clearFound();for(const b of found){const el=document.createElement("div");el.className="dot";el.title=`${b.name}${b.rating?" ★ "+b.rating:""}`;
+ const m=new g.AdvancedMarkerElement({map:nmap,position:{lat:b.lat,lng:b.lon},content:el,title:el.title});m.bar=b;markers.push(m)}paintFound()}
+
+const FIELDS=["id","displayName","location","rating","userRatingCount","formattedAddress","businessStatus","servesBeer","servesWine","servesCocktails","regularOpeningHours","addressComponents","googleMapsURI"];
+const TYPES={mix:["bar","pub","wine_bar"],pub:["pub"],cocktail:["bar"],wine:["wine_bar"]};
+async function nearby(g,c,r,types){const req={fields:FIELDS,locationRestriction:{center:{lat:c.lat,lng:c.lon},radius:Math.min(50000,Math.max(50,r))},includedPrimaryTypes:types,maxResultCount:20,rankPreference:g.SearchNearbyRankPreference.POPULARITY};
+ try{return(await g.Place.searchNearby(req)).places||[]}catch(e){if(types.length>1||types[0]!=="bar"){req.includedPrimaryTypes=["bar"];return(await g.Place.searchNearby(req)).places||[]}throw e}}
+const SIGHT_TYPES=["tourist_attraction","historical_landmark","monument","plaza"];
+async function findSights(g,c,R){const req=t=>({fields:["id","displayName","location","rating","userRatingCount","googleMapsURI","primaryTypeDisplayName","businessStatus"],locationRestriction:{center:{lat:c.lat,lng:c.lon},radius:Math.min(50000,R+SIGHT_DETOUR)},includedTypes:t,maxResultCount:20,rankPreference:g.SearchNearbyRankPreference.POPULARITY});
+ let ps;try{ps=(await g.Place.searchNearby(req(SIGHT_TYPES))).places||[]}catch(e){ps=(await g.Place.searchNearby(req(["tourist_attraction"]))).places||[]}
+ return ps.filter(p=>p.location&&p.rating>=SIGHT_MIN_RATING&&(p.userRatingCount||0)>=SIGHT_MIN_REVIEWS&&(!p.businessStatus||p.businessStatus==="OPERATIONAL"))
+  .map(p=>({gid:p.id,name:p.displayName||"Landmark",lat:p.location.lat(),lon:p.location.lng(),rating:p.rating,count:p.userRatingCount||0,url:p.googleMapsURI||"",type:p.primaryTypeDisplayName||""}))}
+function toBar(p){const comp=p.addressComponents||[],get=t=>comp.find(x=>x.types?.includes(t));const area=(get("neighborhood")||get("sublocality_level_1")||get("sublocality")||get("postal_town"))?.longText||"";
+ return{gid:p.id,name:p.displayName||"Bar",address:(p.formattedAddress||"").split(",").slice(0,2).join(","),lat:p.location.lat(),lon:p.location.lng(),rating:p.rating||null,count:p.userRatingCount||0,
+  serves:servesFrom(p),hours:p.regularOpeningHours?.weekdayDescriptions||null,url:p.googleMapsURI||"",area:area.slice(0,40),cc:get("country")?.shortText||"",town:(get("locality")||get("postal_town"))?.longText||""}}
+$("go").onclick=async()=>{const n=+$("nholes").value,vibe=$("vibe").value;
+ if(!gkey){$("keycard").hidden=false;$("keycard").scrollIntoView({behavior:"smooth"});return}
+ $("go").disabled=true;$("status").textContent="Finding bars on Google Maps…";
+ try{const g=await maps();if(!circle)await initNewMap(),await nmapP;const c=S.circ,R=c.r;
+  // One search returns at most 20 bars, so a big circle is covered by 7 smaller ones.
+  const spots=R<=900?[[c,R]]:[[c,R/2],...[0,1,2,3,4,5].map(k=>{const a=k*Math.PI/3,d=R*.866;return[{lat:c.lat+d*Math.cos(a)/111320,lon:c.lon+d*Math.sin(a)/(111320*Math.cos(c.lat*Math.PI/180))},R/2]})];
+  const seen=new Map();let done=0;
+  for(const[ce,r]of spots){for(const p of await nearby(g,ce,r,TYPES[vibe]))if(!seen.has(p.id))seen.set(p.id,p);$("status").textContent=`Finding bars on Google Maps… ${++done}/${spots.length}`}
+  let bars=[...seen.values()].filter(p=>p.location&&(!p.businessStatus||p.businessStatus==="OPERATIONAL")).map(toBar).filter(b=>hav(c,b)<=R);
+  if(vibe==="cocktail")bars=bars.filter(b=>!b.serves.length||b.serves.includes("cocktails"));
+  found=bars;showFound(g);
+  if(bars.length<n)throw new Error(`Google found ${bars.length} bars in your circle, and ${n} holes need ${n}. Make the circle bigger, move it, or pick fewer holes.`);
+  // Bayesian rating: pull ratings with few reviews toward the local average.
+  const rs=bars.filter(b=>b.rating),avg=rs.length?rs.reduce((s,b)=>s+b.rating,0)/rs.length:4,M=30;for(const b of bars)b.adj=b.rating?(b.rating*b.count+avg*M)/(b.count+M):avg-.3;
+  let areas=null;const cc=bars.map(b=>b.cc).filter(Boolean).sort((a,b)=>bars.filter(x=>x.cc===b).length-bars.filter(x=>x.cc===a).length)[0];
+  if(EUROPE.has(cc)){const pop={};for(const b of bars)if(b.area)pop[b.area]=(pop[b.area]||0)+Math.log10(1+b.count);const v=Object.values(pop);
+   if(v.length>=2){const lo=Math.min(...v),hi=Math.max(...v);areas={};for(const[a,x]of Object.entries(pop))areas[a]=1+4*(hi>lo?(x-lo)/(hi-lo):1)}}
+  const keep={circ:S.circ,place:S.place,sights:[]};const town=bars.map(b=>b.town).filter(Boolean)[0]||"Your course";S=fresh({city:S.place||town,source:"google",bars,areas,lim:{r:R,c:{lat:c.lat,lon:c.lon}}},n);Object.assign(S,keep);S.city=keep.place||town;
+  S.noSights=!$("sightson").checked;
+  if(!S.noSights){$("status").textContent="Looking for landmarks along the way…";try{S.sights=await findSights(g,c,R)}catch(e){S.sights=[]}}
+  render();$("status").textContent="";tab("course")}
+ catch(e){$("status").innerHTML=`<span class="err">${esc(gErr||e.message||"Something went wrong. Try again.")}</span>`}
+ finally{$("go").disabled=false}};
+
+// Course tab: route map
+let cmap=null,cmarks=[],cline=null,iw=null,cmapP=null;
+function drawCourseMap(){const pts=S.course.map(h=>h.bar);if(!gkey||!pts.every(has)){$("cmap").hidden=true;return}$("cmap").hidden=false;
+ (cmapP||(cmapP=maps().then(g=>{cmap=new g.Map($("cmap"),{center:{lat:pts[0].lat,lng:pts[0].lon},zoom:15,mapId:CFG.mapId||"DEMO_MAP_ID",gestureHandling:"cooperative",streetViewControl:false,mapTypeControl:false,fullscreenControl:true});iw=new g.InfoWindow();return g}))).then(g=>{
+  for(const m of cmarks)m.map=null;cmarks=[];cline?.setMap(null);const bounds=new g.LatLngBounds();
+  S.course.forEach((h,i)=>{const el=document.createElement("div");el.className="pin"+(i===S.cur?" on":"");el.textContent=i+1;const pos={lat:h.bar.lat,lng:h.bar.lon};bounds.extend(pos);
+   const m=new g.AdvancedMarkerElement({map:cmap,position:pos,content:el,title:`Hole ${i+1}: ${h.bar.name}`,gmpClickable:true});m.addListener("click",()=>openHole(i));cmarks.push(m)});
+  const LS=legSights(),path=[];S.course.forEach((h,i)=>{const x=LS[i];if(x){path.push({lat:x.lat,lng:x.lon});const el=document.createElement("div");el.className="sight";el.textContent="★ "+x.name.slice(0,22);
+   const m=new g.AdvancedMarkerElement({map:cmap,position:{lat:x.lat,lng:x.lon},content:el,title:x.name,gmpClickable:true});m.addListener("click",()=>{iw.setContent(`<div class="iw"><b>★ ${esc(x.name)}</b><br>${x.rating.toFixed(1)} (${x.count.toLocaleString()} reviews)${x.type?" · "+esc(x.type):""}<br>Between holes ${i} and ${i+1}<br><a href="${esc(mapUrl(x))}" target="_blank" rel="noopener">Open in Google Maps</a></div>`);iw.open({map:cmap,anchor:m})});cmarks.push(m)}path.push({lat:h.bar.lat,lng:h.bar.lon})});
+  cline=new g.Polyline({map:cmap,path,strokeColor:"#1d6b3b",strokeOpacity:0,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.9,strokeWeight:4,scale:3},offset:"0",repeat:"14px"}]});
+  cmap.fitBounds(bounds,40)}).catch(e=>{$("cmap").hidden=true})}
+function openHole(i){const h=S.course[i],b=h.bar,prev=S.course[i-1]?.bar;if(!iw)return;
+ const x=legSights()[i],dir=prev?legUrl(x?[prev,x,b]:[prev,b]):"";iw.setContent(`<div class="iw"><b>${i+1}. ${esc(b.name)}</b><br>${b.rating?`★ ${b.rating.toFixed(1)} · `:""}${esc(h.drink)}, par ${h.par}<br>${dir?`<a href="${esc(dir)}" target="_blank" rel="noopener">Walk here from hole ${i}</a> · `:""}<a href="${esc(mapUrl(b))}" target="_blank" rel="noopener">Open</a><br><a href="#hole${i}">Show details</a></div>`);
+ iw.open({map:cmap,anchor:cmarks[i]})}
+function focusHole(i){if(!cmap){$("hole"+i)?.scrollIntoView({behavior:"smooth"});return}$("cmap").scrollIntoView({behavior:"smooth",block:"center"});cmap.panTo({lat:S.course[i].bar.lat,lng:S.course[i].bar.lon});openHole(i)}
+
+$("penlist").innerHTML=PENTXT.map(([a,b])=>`<li>${esc(a)}: <b>${esc(b)}</b></li>`).join("");
+$("bonlist").innerHTML=BONTXT.map(([a,b])=>`<li>${esc(a)}: <b>${esc(b)}</b></li>`).join("");
+load();render();
+}
+</script>
+</body>
+</html>
