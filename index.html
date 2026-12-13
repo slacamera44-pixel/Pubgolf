@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pub golf</title>
-<meta name="description" content="Plan a pub golf course anywhere: draw a circle on the map, get a 9-hole bar crawl from real Google ratings, and keep score as you play.">
+<meta name="description" content="Plan a pub golf course anywhere: draw a circle on the map, get a 9-hole bar crawl from OpenStreetMap bars and Yelp ratings, and keep score as you play.">
 <meta name="theme-color" content="#1d6b3b">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -78,7 +79,10 @@ ul{padding-left:20px}
 .map{height:380px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:light-dark(#dfeedd,#12261a)}
 #cmap{height:300px;margin-bottom:14px}
 input[type=range]{padding:0;min-height:44px;accent-color:var(--green)}
-gmp-place-autocomplete{width:100%;color-scheme:light}
+.hd{width:36px;height:36px;border-radius:50%;background:#fff;border:3px solid #c99a00;display:grid;place-items:center;font:700 18px Barlow,sans-serif;color:#7a5d00;box-shadow:0 2px 6px #0005;cursor:grab}
+.hd.mv{background:#ffd23f}
+.leaflet-container{font:14px Barlow,sans-serif}
+#results{margin-top:4px}
 .pin{background:var(--green);color:#fff;border:2px solid #fff;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font:700 16px "Barlow Condensed",sans-serif;box-shadow:0 2px 6px #0005}
 .pin.on{background:#ffd23f;color:#14231a}
 .sight{background:#ffd23f;color:#14231a;border:2px solid #fff;border-radius:6px;padding:0 5px;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px #0006;white-space:nowrap}
@@ -127,29 +131,23 @@ dialog::backdrop{background:#0008}
 </section>
 
 <section id="v-new" hidden>
-<div class="card" id="keycard" hidden>
-<h2 style="font-size:30px">Connect Google Maps</h2>
-<p>This site needs a Google Maps API key to show the map and find bars. Add it to <code>config.js</code> in the GitHub repository so it works for everyone, or paste it here to use it on this phone only.</p>
-<label for="keyin">Google Maps API key</label>
-<input id="keyin" autocomplete="off" spellcheck="false" placeholder="AIza…">
-<button class="btn" id="keysave">Use this key</button>
-<p class="note">The README in the repository explains how to create a key.</p>
-</div>
 <div class="card" id="buildcard">
 <h2 style="font-size:30px">Build a course</h2>
-<label>Where are you playing?</label>
-<div id="acwrap"></div>
+<label for="place">Where are you playing?</label>
+<form id="sform" class="row"><input id="place" placeholder="City, neighbourhood or address" enterkeyhint="search" autocomplete="off"><button class="btn" style="margin-top:0;flex:0 0 100px">Search</button></form>
+<div id="results"></div>
 <div class="row">
 <div><label for="nholes">Holes</label><select id="nholes"><option>6</option><option selected>9</option><option>12</option><option>18</option></select></div>
-<div><label for="vibe">Bars</label><select id="vibe"><option value="mix">Pubs and bars</option><option value="pub">Pubs only</option><option value="cocktail">Cocktail bars</option><option value="wine">Wine bars</option></select></div>
+<div><label for="vibe">Bars</label><select id="vibe"><option value="mix">Pubs and bars</option><option value="pub">Pubs only</option><option value="bar">Bars only</option></select></div>
 </div>
 <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="sightson" checked style="width:22px;min-height:22px"> Walk past cool landmarks on the way (small detours only)</label>
-<p class="note" style="margin-top:14px">Drag the circle to move it and drag its edge to resize it. Bars come from Google Maps, inside the circle only.</p>
+<p class="note" style="margin-top:14px">Drag the middle handle to move the circle and the edge handle to resize it, or tap the map to move it there. Only bars inside the circle are used.</p>
 <div id="nmap" class="map"></div>
 <label for="mrad">Circle radius <output id="mradv"></output></label>
 <input type="range" id="mrad" min="200" max="5000" step="50" value="1000">
 <button class="btn" id="go">Find bars and build course</button>
 <p id="status" class="note" role="status"></p>
+<p class="note" id="yelpnote"></p>
 </div>
 <div class="card">
 <h3 style="font-size:24px">Or type your own bars</h3>
@@ -174,13 +172,14 @@ dialog::backdrop{background:#0008}
 <h3 style="font-size:22px">House rules</h3>
 <ul><li>Golf attire encouraged: polos, visors, argyle.</li><li>Drink a glass of water at every hole and tip your bartenders.</li><li>Anyone can retire to the clubhouse at any time, no questions asked.</li><li>Plan your ride home before you tee off.</li></ul>
 <h3 style="font-size:22px">How courses are chosen</h3>
-<ul><li>70% Google star rating, adjusted so a bar with a handful of reviews can't beat a well-loved one.</li><li>30% short walks, or in European cities, visiting the most popular neighbourhoods inside your circle.</li><li>Every drink is one the bar serves, according to Google.</li><li>If a well-reviewed landmark is less than about 4 minutes out of the way between two holes, the route walks past it.</li></ul>
+<ul><li>70% Yelp star rating, adjusted so a bar with a handful of reviews can't beat a well-loved one. Without Yelp set up, ratings are skipped.</li><li>30% short walks, or in European cities, visiting the most popular neighbourhoods inside your circle.</li><li>If OpenStreetMap says a bar doesn't serve a drink, that hole gets a different drink.</li><li>If a landmark (attractions, monuments, viewpoints, historic sites) is less than about 4 minutes out of the way between two holes, the route walks past it.</li></ul>
 </div>
 </section>
 </main>
 
 <dialog id="dlg"><h3 style="font-size:24px" id="dlgt">Change drink</h3><div id="dlgb"></div><button class="btn alt" id="dlgx">Close</button></dialog>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="config.js"></script>
 <script>
 {
@@ -192,7 +191,7 @@ const PENTXT=[["Spilling your drink","+1"],["Bathroom break","+2"],["Not finishi
 const BONTXT=[["Hole in one: finish the drink in a single sip","−1"],["Best dressed, voted at the last hole","−2"]];
 const HAZ=["Water hazard: no bathroom break at this hole","Sand trap: drink with your other hand","Bunker: no talking until your glass is empty","Out of bounds: no hands on the bar","Dog-leg: everyone swaps seats before the first sip","Rough: first sip standing on one foot"];
 const EUROPE=new Set("AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS SE SI SK SM UA VA XK".split(" "));
-const KEY="pubgolf.v1",KEYKEY="pubgolf.gkey";
+const KEY="pubgolf.v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const ALL=["beer","stout","cider","wine","spirits","cocktails"];
@@ -257,22 +256,22 @@ function plan(bars,n,areas,lim){const pts=bars.filter(has);if(pts.length<n)retur
 // ---------- links ----------
 const walk=m=>{if(m==null)return"";const w=m*1.3;return`about ${w<1000?Math.round(w/10)*10+" m":(w/1000).toFixed(1)+" km"} · ${Math.max(1,Math.round(w/80))} min walk`};
 const km=m=>m>=1000?(m/1000).toFixed(m%1000?1:0)+" km":Math.round(m)+" m";
-const q=b=>[b.name,b.address,b.gid?"":S.city].filter(Boolean).join(", ");
-const mapUrl=b=>b.url&&/^https:\/\//.test(b.url)?b.url:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q(b))+(b.gid?"&query_place_id="+encodeURIComponent(b.gid):"");
-function legUrl(bs){const u=new URLSearchParams({api:1,travelmode:"walking",origin:q(bs[0]),destination:q(bs[bs.length-1])});
- if(bs[0].gid)u.set("origin_place_id",bs[0].gid);if(bs[bs.length-1].gid)u.set("destination_place_id",bs[bs.length-1].gid);
- if(bs.length>2){u.set("waypoints",bs.slice(1,-1).map(q).join("|"));if(bs.every(b=>b.gid))u.set("waypoint_place_ids",bs.slice(1,-1).map(b=>b.gid).join("|"))}
+const q=b=>[b.name,b.address,S.town||S.city].filter(Boolean).join(", ");
+const mapUrl=b=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q(b));
+function legUrl(bs){// Stops are given as "lat,lon" so Google walks to the exact spot OpenStreetMap has for each bar.
+ const at=b=>has(b)?`${b.lat.toFixed(6)},${b.lon.toFixed(6)}`:q(b);const u=new URLSearchParams({api:1,travelmode:"walking",origin:at(bs[0]),destination:at(bs[bs.length-1])});
+ if(bs.length>2)u.set("waypoints",bs.slice(1,-1).map(at).join("|"));
  return"https://www.google.com/maps/dir/?"+u}
 function routeLinks(){const L=legSights(),st=[];S.course.forEach((h,i)=>{if(L[i])st.push({...L[i],sight:1});st.push({...h.bar,hole:i+1})});
  const n=st.length,out=[];if(n<2)return out;const parts=Math.ceil((n-1)/9),per=Math.ceil((n-1)/parts);
  for(let a=0;a<n-1;a+=per){const b=Math.min(n-1,a+per),seg=st.slice(a,b+1),hs=seg.filter(x=>x.hole).map(x=>x.hole);out.push({a:hs[0],b:hs[hs.length-1],url:legUrl(seg)})}return out}
 // Landmarks: for each walk between holes, the best-loved landmark that adds at most SIGHT_DETOUR metres (straight-line).
-const SIGHT_DETOUR=250,SIGHT_MIN_RATING=4.2,SIGHT_MIN_REVIEWS=150;
+const SIGHT_DETOUR=250;
 function legSights(){const out=[],used=new Set(),C=S.course;if(!S.sights?.length||S.noSights)return C.map(()=>null);
  for(let i=0;i<C.length;i++){if(!i){out.push(null);continue}const a=C[i-1].bar,b=C[i].bar,base=hav(a,b);let best=null,bv=-1/0;
-  for(const x of S.sights){if(used.has(x.gid))continue;const d=hav(a,x)+hav(x,b)-base;if(d>SIGHT_DETOUR)continue;const v=x.rating+Math.log10(1+x.count)/2-d/500;if(v>bv){bv=v;best={...x,detour:d}}}
+  for(const x of S.sights){if(used.has(x.gid))continue;const d=hav(a,x)+hav(x,b)-base;if(d>SIGHT_DETOUR)continue;const v=x.score-d/500;if(v>bv){bv=v;best={...x,detour:d}}}
   if(best)used.add(best.gid);out.push(best)}return out}
-const todayHours=b=>{const w=b.hours;if(!Array.isArray(w)||w.length!==7)return"";return String(w[(new Date().getDay()+6)%7])};
+const todayHours=b=>typeof b.hours==="string"?b.hours:"";
 
 // ---------- render ----------
 const rated=()=>S.course.some(h=>h.bar.rating>0);
@@ -280,16 +279,16 @@ function renderCourse(){const C=S.course,par=C.reduce((s,h)=>s+h.par,0);let dist
  $("sub").textContent=S.city||"Your course";
  $("sum").innerHTML=`<div><b>${C.length}</b><span>holes</span></div><div><b>${par}</b><span>par</span></div><div><b>${dist?(dist*1.3/1000).toFixed(1):"–"}</b><span>km walk</span></div>${rated()?`<div><b>${(C.reduce((s,h)=>s+(h.bar.rating||0),0)/C.filter(h=>h.bar.rating).length).toFixed(1)}</b><span>avg ★</span></div>`:""}`;
  const LS=legSights();
- $("holes").innerHTML=C.map((h,i)=>{const b=h.bar,d=i?hav(C[i-1].bar,b):null,hrs=todayHours(b),x=LS[i];return`${i&&d!=null?`<div class="walk">${x?walk(hav(C[i-1].bar,x)+hav(x,b)):walk(d)}${x?`<br>On the way: <a href="${esc(mapUrl(x))}" target="_blank" rel="noopener">★ ${esc(x.name)}</a> <span>(${x.rating.toFixed(1)}${x.type?", "+esc(x.type.toLowerCase()):""}, adds about ${Math.max(1,Math.round(x.detour*1.3/80))} min)</span>`:""}</div>`:""}<div class="card hole" id="hole${i}"><button class="num" data-pin="${i}" aria-label="Show hole ${i+1} on the map">${i+1}</button><div>
- <h3>${esc(b.name)}</h3><div class="meta">${b.rating?`<span class="star">★ ${Number(b.rating).toFixed(1)}</span>${b.count?` (${Number(b.count).toLocaleString()})`:""} · `:""}${b.area?`<b>${esc(b.area)}</b> · `:""}${esc(b.address||"")}</div>
- ${hrs?`<div class="meta">Today: ${esc(hrs.replace(/^[^:]+:\s*/,""))}</div>`:""}
- <div class="drink"><span>${esc(h.drink)}${h.want&&h.want[0]!==h.drink?`<br><small class="meta">Swapped from ${esc(h.want[0].toLowerCase())}, which Google says they don't serve</small>`:""}</span><span class="par">Par ${h.par}</span></div>
+ $("holes").innerHTML=C.map((h,i)=>{const b=h.bar,d=i?hav(C[i-1].bar,b):null,hrs=todayHours(b),x=LS[i];return`${i&&d!=null?`<div class="walk">${x?walk(hav(C[i-1].bar,x)+hav(x,b)):walk(d)}${x?`<br>On the way: <a href="${esc(mapUrl(x))}" target="_blank" rel="noopener">★ ${esc(x.name)}</a> <span>(${x.type?esc(x.type.toLowerCase())+", ":""}adds about ${Math.max(1,Math.round(x.detour*1.3/80))} min)</span>`:""}</div>`:""}<div class="card hole" id="hole${i}"><button class="num" data-pin="${i}" aria-label="Show hole ${i+1} on the map">${i+1}</button><div>
+ <h3>${esc(b.name)}</h3><div class="meta">${b.rating?`<a class="star" href="${esc(/^https:\/\//.test(b.yelp||"")?b.yelp:"https://www.yelp.com")}" target="_blank" rel="noopener">★ ${Number(b.rating).toFixed(1)} on Yelp</a>${b.count?` (${Number(b.count).toLocaleString()})`:""} · `:""}${[b.area?`<b>${esc(b.area)}</b>`:"",esc(b.address||"")].filter(Boolean).join(" · ")}</div>
+ ${hrs?`<div class="meta">Hours: ${esc(hrs)}</div>`:""}
+ <div class="drink"><span>${esc(h.drink)}${h.want&&h.want[0]!==h.drink?`<br><small class="meta">Swapped from ${esc(h.want[0].toLowerCase())}, which they don't serve</small>`:""}</span><span class="par">Par ${h.par}</span></div>
  ${b.serves?.length?`<div class="meta" style="margin-top:6px">Serves ${esc(b.serves.join(", "))}</div>`:""}
  ${h.hazard?`<div class="haz">${esc(h.hazard)}</div>`:""}
  <div class="acts"><a href="${esc(mapUrl(b))}" target="_blank" rel="noopener">Google Maps</a><button data-dr="${i}">Change drink</button>${S.spare?.length?`<button data-sw="${i}">Swap bar</button>`:""}</div></div></div>`}).join("");
  const RL=routeLinks();$("routes").innerHTML=RL.map(r=>`<a class="btn gmap" href="${esc(r.url)}" target="_blank" rel="noopener">${RL.length>1?`Holes ${r.a}–${r.b} in Google Maps`:`Open all ${S.course.length} holes in Google Maps`}<small>Walking directions, in hole order${LS.some(Boolean)?", via landmarks":""}</small></a>`).join("");
  const areas=[...new Set(C.map(h=>h.bar.area).filter(Boolean))];
- $("srcnote").textContent=S.source==="sample"?"Sample course for Dublin. Build your own on the New tab.":S.source==="google"?`Bars, ratings, hours and drinks from Google Maps. Inside your ${km(S.lim.r)} circle. Course chosen 70% on ratings and 30% on ${S.areas?`visiting popular neighbourhoods (${areas.join(", ")})`:"short walks"}. Walking distances are straight-line estimates.`:"";
+ $("srcnote").textContent=S.source==="sample"?"Sample course for Dublin. Build your own on the New tab.":S.source==="osm"?`Bars, hours and landmarks from OpenStreetMap${S.rated?", star ratings from Yelp":""}. Inside your ${km(S.lim.r)} circle. Course chosen ${S.rated?"70% on Yelp ratings and 30% on ":"on "}${S.areas?`visiting popular neighbourhoods (${areas.join(", ")})`:"short walks"}. Walking distances are straight-line estimates; check opening hours before you go.`:"";
  drawCourseMap()}
 const tot=(p,i)=>(p.s[i]||0)+(p.p[i]||0);
 function renderPlay(){const C=S.course,i=S.cur,h=C[i];
@@ -329,88 +328,114 @@ $("mgo").onclick=()=>{const bars=$("manual").value.split("\n").map(l=>l.trim()).
  if(bars.length<2){$("status").innerHTML=`<span class="err">Add at least two bars.</span>`;return}
  S=fresh({city:$("mcity").value.trim(),source:"manual",bars},bars.length);render();tab("course")};
 
-// ---------- Google Maps ----------
-const CFG=window.PUBGOLF_CONFIG||{};
-let gkey=CFG.googleMapsApiKey||"";try{gkey=gkey||localStorage.getItem(KEYKEY)||""}catch(e){}
-let G=null,gErr="";
-function bootstrap(key){(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key,v:"weekly"})}
-window.gm_authFailure=()=>{gErr="Google refused the API key. Check that it's correct, that Maps JavaScript API and Places API (New) are enabled, and that the key allows this website.";$("status").innerHTML=`<span class="err">${esc(gErr)}</span>`;$("keycard").hidden=false};
-async function maps(){if(G)return G;if(!gkey)throw new Error("Add a Google Maps API key first.");bootstrap(gkey);
- const[m,p,mk,core]=await Promise.all(["maps","places","marker","core"].map(l=>google.maps.importLibrary(l)));G={...m,...p,...mk,...core};return G}
-$("keycard").hidden=!!gkey;
-$("keysave").onclick=()=>{const k=$("keyin").value.trim();if(!k)return;try{localStorage.setItem(KEYKEY,k)}catch(e){}location.reload()};
+// ---------- OpenStreetMap + Yelp ----------
+const CFG=window.PUBGOLF_CONFIG||{},YELP=String(CFG.yelpProxyUrl||"").replace(/\/+$/,"");
+const TILES="https://tile.openstreetmap.org/{z}/{x}/{y}.png",ATTR='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+$("yelpnote").innerHTML=YELP?"Star ratings from Yelp.":"Star ratings are off until a Yelp connection is set up (see the README on GitHub), so courses are chosen on walking distance and neighbourhoods.";
+const hd=(t,c)=>L.divIcon({className:"",html:`<div class="hd ${c||""}">${t}</div>`,iconSize:[36,36],iconAnchor:[18,18]});
 
-// New tab: autocomplete + circle
-let nmap=null,circle=null,found=[],markers=[],nmapP=null;
-const circ=()=>S.circ||{lat:51.5136,lon:-0.1340,r:1000};
-function initNewMap(){if(nmapP||!gkey)return;nmapP=(async()=>{try{const g=await maps();const c=circ();
-  nmap=new g.Map($("nmap"),{center:{lat:c.lat,lng:c.lon},zoom:14,mapId:CFG.mapId||"DEMO_MAP_ID",gestureHandling:"greedy",streetViewControl:false,mapTypeControl:false,fullscreenControl:false});
-  circle=new g.Circle({map:nmap,center:{lat:c.lat,lng:c.lon},radius:c.r,editable:true,draggable:true,fillColor:"#ffd23f",fillOpacity:.2,strokeColor:"#c99a00",strokeWeight:3});
-  const sync=()=>{const ce=circle.getCenter(),r=Math.round(circle.getRadius());S.circ={lat:ce.lat(),lon:ce.lng(),r};$("mrad").value=Math.min(5000,r);$("mradv").textContent=km(r);paintFound()};
-  circle.addListener("radius_changed",sync);circle.addListener("center_changed",sync);circle.addListener("dragend",save);sync();
-  nmap.addListener("click",e=>{circle.setCenter(e.latLng);save()});
-  const ac=new g.PlaceAutocompleteElement();ac.id="ac";$("acwrap").append(ac);
-  ac.addEventListener("gmp-select",async({placePrediction})=>{const pl=placePrediction.toPlace();await pl.fetchFields({fields:["displayName","formattedAddress","location","viewport"]});
-   S.place=pl.formattedAddress||pl.displayName||"";if(pl.viewport)nmap.fitBounds(pl.viewport);else nmap.setCenter(pl.location);
-   circle.setCenter(pl.location);const v=pl.viewport;let r=1000;if(v){const ne=v.getNorthEast(),sw=v.getSouthWest();r=Math.min(1500,Math.max(500,hav({lat:ne.lat(),lon:ne.lng()},{lat:sw.lat(),lon:sw.lng()})/4))}circle.setRadius(Math.round(r/50)*50);nmap.setZoom(Math.max(13,Math.min(16,nmap.getZoom())));save()});
- }catch(e){$("status").innerHTML=`<span class="err">${esc(gErr||e.message)}</span>`;nmapP=null}})()}
-$("mrad").oninput=()=>{circle?.setRadius(+$("mrad").value)};$("mrad").onchange=save;
-function paintFound(){if(!circle)return;const c=S.circ;for(const m of markers){const on=hav(c,m.bar)<=c.r;m.content.className="dot"+(on?"":" out")}}
-function clearFound(){for(const m of markers)m.map=null;markers=[]}
-function showFound(g){clearFound();for(const b of found){const el=document.createElement("div");el.className="dot";el.title=`${b.name}${b.rating?" ★ "+b.rating:""}`;
- const m=new g.AdvancedMarkerElement({map:nmap,position:{lat:b.lat,lng:b.lon},content:el,title:el.title});m.bar=b;markers.push(m)}paintFound()}
+// New tab map with a movable circle
+let nmap=null,circle=null,cm=null,em=null,dots=null;
+const circ=()=>S.circ||(S.circ={lat:51.5136,lon:-0.1340,r:1000});
+const edge=c=>[c.lat,c.lon+c.r/(111320*Math.cos(c.lat*Math.PI/180))];
+function syncCircle(){const c=circ();circle.setLatLng([c.lat,c.lon]).setRadius(c.r);cm.setLatLng([c.lat,c.lon]);em.setLatLng(edge(c));$("mrad").value=Math.min(5000,c.r);$("mradv").textContent=km(c.r);paintDots()}
+function initNewMap(){if(!window.L){$("status").innerHTML=`<span class="err">The map library didn't load. Check your connection and reload.</span>`;return}
+ if(nmap){setTimeout(()=>nmap.invalidateSize(),50);return}const c=circ();
+ nmap=L.map("nmap",{tap:true}).setView([c.lat,c.lon],14);L.tileLayer(TILES,{maxZoom:19,attribution:ATTR}).addTo(nmap);
+ circle=L.circle([c.lat,c.lon],{radius:c.r,color:"#c99a00",weight:3,dashArray:"8 6",fillColor:"#ffd23f",fillOpacity:.18,interactive:false}).addTo(nmap);
+ dots=L.layerGroup().addTo(nmap);
+ cm=L.marker([c.lat,c.lon],{draggable:true,icon:hd("✥","mv"),title:"Drag to move the circle",keyboard:false}).addTo(nmap);
+ em=L.marker(edge(c),{draggable:true,icon:hd("↔"),title:"Drag to resize the circle",keyboard:false}).addTo(nmap);
+ cm.on("drag",()=>{const p=cm.getLatLng();Object.assign(S.circ,{lat:p.lat,lon:p.lng});circle.setLatLng(p);em.setLatLng(edge(S.circ));paintDots()});
+ em.on("drag",()=>{S.circ.r=Math.max(150,Math.round(nmap.distance(cm.getLatLng(),em.getLatLng())/50)*50);circle.setRadius(S.circ.r);$("mrad").value=Math.min(5000,S.circ.r);$("mradv").textContent=km(S.circ.r);paintDots()});
+ cm.on("dragend",save);em.on("dragend",()=>{em.setLatLng(edge(S.circ));save()});
+ nmap.on("click",e=>{Object.assign(S.circ,{lat:e.latlng.lat,lon:e.latlng.lng});syncCircle();save()});
+ syncCircle();setTimeout(()=>nmap.invalidateSize(),50)}
+$("mrad").oninput=()=>{circ().r=+$("mrad").value;if(circle)syncCircle()};$("mrad").onchange=save;
+let found=[];
+function paintDots(){if(!dots)return;dots.clearLayers();const c=circ();for(const b of found){const on=hav(c,b)<=c.r;L.circleMarker([b.lat,b.lon],{radius:on?7:5,color:"#fff",weight:2,fillColor:on?"#1d6b3b":"#8a948c",fillOpacity:1}).bindTooltip(`${b.name}${b.rating?" ★ "+b.rating:""}`).addTo(dots)}}
 
-const FIELDS=["id","displayName","location","rating","userRatingCount","formattedAddress","businessStatus","servesBeer","servesWine","servesCocktails","regularOpeningHours","addressComponents","googleMapsURI"];
-const TYPES={mix:["bar","pub","wine_bar"],pub:["pub"],cocktail:["bar"],wine:["wine_bar"]};
-async function nearby(g,c,r,types){const req={fields:FIELDS,locationRestriction:{center:{lat:c.lat,lng:c.lon},radius:Math.min(50000,Math.max(50,r))},includedPrimaryTypes:types,maxResultCount:20,rankPreference:g.SearchNearbyRankPreference.POPULARITY};
- try{return(await g.Place.searchNearby(req)).places||[]}catch(e){if(types.length>1||types[0]!=="bar"){req.includedPrimaryTypes=["bar"];return(await g.Place.searchNearby(req)).places||[]}throw e}}
-const SIGHT_TYPES=["tourist_attraction","historical_landmark","monument","plaza"];
-async function findSights(g,c,R){const req=t=>({fields:["id","displayName","location","rating","userRatingCount","googleMapsURI","primaryTypeDisplayName","businessStatus"],locationRestriction:{center:{lat:c.lat,lng:c.lon},radius:Math.min(50000,R+SIGHT_DETOUR)},includedTypes:t,maxResultCount:20,rankPreference:g.SearchNearbyRankPreference.POPULARITY});
- let ps;try{ps=(await g.Place.searchNearby(req(SIGHT_TYPES))).places||[]}catch(e){ps=(await g.Place.searchNearby(req(["tourist_attraction"]))).places||[]}
- return ps.filter(p=>p.location&&p.rating>=SIGHT_MIN_RATING&&(p.userRatingCount||0)>=SIGHT_MIN_REVIEWS&&(!p.businessStatus||p.businessStatus==="OPERATIONAL"))
-  .map(p=>({gid:p.id,name:p.displayName||"Landmark",lat:p.location.lat(),lon:p.location.lng(),rating:p.rating,count:p.userRatingCount||0,url:p.googleMapsURI||"",type:p.primaryTypeDisplayName||""}))}
-function toBar(p){const comp=p.addressComponents||[],get=t=>comp.find(x=>x.types?.includes(t));const area=(get("neighborhood")||get("sublocality_level_1")||get("sublocality")||get("postal_town"))?.longText||"";
- return{gid:p.id,name:p.displayName||"Bar",address:(p.formattedAddress||"").split(",").slice(0,2).join(","),lat:p.location.lat(),lon:p.location.lng(),rating:p.rating||null,count:p.userRatingCount||0,
-  serves:servesFrom(p),hours:p.regularOpeningHours?.weekdayDescriptions||null,url:p.googleMapsURI||"",area:area.slice(0,40),cc:get("country")?.shortText||"",town:(get("locality")||get("postal_town"))?.longText||""}}
-$("go").onclick=async()=>{const n=+$("nholes").value,vibe=$("vibe").value;
- if(!gkey){$("keycard").hidden=false;$("keycard").scrollIntoView({behavior:"smooth"});return}
- $("go").disabled=true;$("status").textContent="Finding bars on Google Maps…";
- try{const g=await maps();if(!circle)await initNewMap(),await nmapP;const c=S.circ,R=c.r;
-  // One search returns at most 20 bars, so a big circle is covered by 7 smaller ones.
-  const spots=R<=900?[[c,R]]:[[c,R/2],...[0,1,2,3,4,5].map(k=>{const a=k*Math.PI/3,d=R*.866;return[{lat:c.lat+d*Math.cos(a)/111320,lon:c.lon+d*Math.sin(a)/(111320*Math.cos(c.lat*Math.PI/180))},R/2]})];
-  const seen=new Map();let done=0;
-  for(const[ce,r]of spots){for(const p of await nearby(g,ce,r,TYPES[vibe]))if(!seen.has(p.id))seen.set(p.id,p);$("status").textContent=`Finding bars on Google Maps… ${++done}/${spots.length}`}
-  let bars=[...seen.values()].filter(p=>p.location&&(!p.businessStatus||p.businessStatus==="OPERATIONAL")).map(toBar).filter(b=>hav(c,b)<=R);
-  if(vibe==="cocktail")bars=bars.filter(b=>!b.serves.length||b.serves.includes("cocktails"));
-  found=bars;showFound(g);
-  if(bars.length<n)throw new Error(`Google found ${bars.length} bars in your circle, and ${n} holes need ${n}. Make the circle bigger, move it, or pick fewer holes.`);
-  // Bayesian rating: pull ratings with few reviews toward the local average.
-  const rs=bars.filter(b=>b.rating),avg=rs.length?rs.reduce((s,b)=>s+b.rating,0)/rs.length:4,M=30;for(const b of bars)b.adj=b.rating?(b.rating*b.count+avg*M)/(b.count+M):avg-.3;
-  let areas=null;const cc=bars.map(b=>b.cc).filter(Boolean).sort((a,b)=>bars.filter(x=>x.cc===b).length-bars.filter(x=>x.cc===a).length)[0];
-  if(EUROPE.has(cc)){const pop={};for(const b of bars)if(b.area)pop[b.area]=(pop[b.area]||0)+Math.log10(1+b.count);const v=Object.values(pop);
+// Place search (Nominatim: search on submit only, per its usage policy)
+$("sform").onsubmit=async e=>{e.preventDefault();const t=$("place").value.trim();if(!t)return;$("results").innerHTML="";$("status").textContent="Searching…";
+ try{const r=await fetch("https://nominatim.openstreetmap.org/search?"+new URLSearchParams({q:t,format:"jsonv2",limit:5,addressdetails:1}));const js=await r.json();$("status").textContent="";
+  if(!js.length){$("status").innerHTML=`<span class="err">Couldn't find that place. Try adding the city or country.</span>`;return}
+  if(js.length===1)return usePlace(js[0]);
+  $("results").innerHTML=js.map((p,k)=>`<button class="btn alt" data-k="${k}" style="margin-top:6px;text-align:start">${esc(p.display_name)}</button>`).join("");
+  $("results").onclick=ev=>{const b=ev.target.closest("[data-k]");if(b){$("results").innerHTML="";usePlace(js[+b.dataset.k])}}}
+ catch(err){$("status").innerHTML=`<span class="err">Place search isn't responding. Try again in a moment, or tap the map to place the circle.</span>`}};
+function usePlace(p){const a=p.address||{};S.place=[a.city||a.town||a.village||a.suburb||p.name,a.country].filter(Boolean).join(", ")||p.display_name;S.cc=(a.country_code||"").toUpperCase();S.town=a.city||a.town||a.village||"";
+ const[s1,n1,w1,e1]=(p.boundingbox||[]).map(Number),diag=isFinite(s1)?hav({lat:s1,lon:w1},{lat:n1,lon:e1}):4000;
+ Object.assign(circ(),{lat:+p.lat,lon:+p.lon,r:Math.round(Math.min(1500,Math.max(500,diag/4))/50)*50});initNewMap();
+ if(nmap){if(isFinite(s1)&&diag<8000)nmap.fitBounds([[s1,w1],[n1,e1]]);else nmap.setView([+p.lat,+p.lon],14);syncCircle()}save()}
+
+// Overpass: bars, neighbourhood names and landmarks in one request
+async function overpass(c,R,vibe){const am=vibe==="pub"?"pub":vibe==="bar"?"bar":"bar|pub|biergarten",at=`${c.lat.toFixed(6)},${c.lon.toFixed(6)}`;
+ const ql=`[out:json][timeout:40];
+(nwr["amenity"~"^(${am})$"]["name"](around:${Math.round(R)},${at}););out center tags;
+(node["place"~"^(neighbourhood|suburb|quarter)$"]["name"](around:${Math.round(R+1500)},${at}););out tags;
+(nwr["tourism"~"^(attraction|viewpoint|artwork|museum)$"]["name"](around:${Math.round(R+SIGHT_DETOUR)},${at});nwr["historic"]["name"]["historic"!~"^(yes|boundary_stone|milestone|wayside_cross|wayside_shrine)$"](around:${Math.round(R+SIGHT_DETOUR)},${at});nwr["man_made"~"^(tower|lighthouse|obelisk)$"]["name"]["tourism"](around:${Math.round(R+SIGHT_DETOUR)},${at}););out center tags;`;
+ let last;for(const u of OVERPASS){try{const r=await fetch(u,{method:"POST",body:new URLSearchParams({data:ql})});if(!r.ok)throw new Error("HTTP "+r.status);return(await r.json()).elements||[]}catch(e){last=e}}
+ throw new Error("OpenStreetMap's bar search is busy right now. Wait a minute and try again.")}
+const pos=e=>({lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon});
+// OSM drink tags: only an explicit "no" rules a drink out.
+function servesOSM(t){const no=k=>t["drink:"+k]==="no";const s=ALL.filter(c=>!(c==="beer"&&no("beer")||c==="stout"&&no("beer")||c==="cider"&&no("cider")||c==="wine"&&no("wine")||c==="cocktails"&&no("cocktail")||c==="spirits"&&(no("spirits")||no("liquor"))));return s.length===ALL.length?[]:s}
+const sightType=t=>t.tourism==="attraction"?"Attraction":t.tourism==="viewpoint"?"Viewpoint":t.tourism==="artwork"?"Public art":t.tourism==="museum"?"Museum":t.historic?("Historic "+t.historic.replace(/_/g," ")):"Landmark";
+
+// Yelp, through your own proxy (the Yelp key must stay secret)
+async function yelp(c,R){if(!YELP)return[];const out=[];for(const offset of[0,50]){const u=`${YELP}/search?`+new URLSearchParams({latitude:c.lat.toFixed(6),longitude:c.lon.toFixed(6),radius:Math.min(40000,Math.round(R)),categories:"bars",limit:50,offset,sort_by:"best_match"});
+ const r=await fetch(u);if(!r.ok)throw new Error(r.status===429?"Yelp's daily limit is used up. Ratings will be back tomorrow.":"Yelp didn't answer ("+r.status+"). Check the proxy set-up in the README.");const js=await r.json();out.push(...(js.businesses||[]));if((js.businesses||[]).length<50||out.length>=(js.total||0))break}
+ return out.filter(b=>!b.is_closed&&b.coordinates?.latitude!=null)}
+const norm=s=>String(s||"").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").replace(/&/g," and ").replace(/\b(the|bar|pub|tavern|inn|lounge|cafe|the)\b/g," ").replace(/[^a-z0-9]+/g," ").trim();
+const simName=(a,b)=>{a=norm(a);b=norm(b);if(!a||!b)return 0;if(a===b||a.includes(b)||b.includes(a))return 1;const A=new Set(a.split(" ")),B=new Set(b.split(" "));let k=0;for(const x of A)if(B.has(x))k++;return k/Math.max(A.size,B.size)};
+function mergeYelp(bars,ys,c,R){const used=new Set();
+ for(const b of bars){let best=null,bv=0;for(const y of ys){if(used.has(y.id))continue;const d=hav(b,{lat:y.coordinates.latitude,lon:y.coordinates.longitude}),sim=simName(b.name,y.name);const v=sim-d/400;if(d<120&&sim>=.5&&v>bv){bv=v;best=y}}
+  if(best){used.add(best.id);Object.assign(b,{rating:best.rating,count:best.review_count,yelp:best.url})}}
+ for(const y of ys){if(used.has(y.id))continue;const b={id:"y"+y.id,name:y.name,lat:y.coordinates.latitude,lon:y.coordinates.longitude,address:(y.location?.address1||""),rating:y.rating,count:y.review_count,yelp:y.url,serves:[]};if(hav(c,b)<=R)bars.push(b)}
+ return bars}
+
+$("go").onclick=async()=>{const n=+$("nholes").value,vibe=$("vibe").value;initNewMap();const c={...circ()},R=c.r;
+ $("go").disabled=true;$("status").textContent="Finding bars on OpenStreetMap…";
+ try{const[els,ys,rev]=await Promise.all([overpass(c,R,vibe),yelp(c,R).catch(e=>{$("yelpnote").innerHTML=`<span class="err">${esc(e.message)}</span>`;return[]}),
+   S.cc?null:fetch("https://nominatim.openstreetmap.org/reverse?"+new URLSearchParams({lat:c.lat,lon:c.lon,format:"jsonv2",zoom:10})).then(r=>r.json()).catch(()=>null)]);
+  if(rev?.address){S.cc=(rev.address.country_code||"").toUpperCase();S.town=rev.address.city||rev.address.town||rev.address.village||"";S.place=S.place||[S.town,rev.address.country].filter(Boolean).join(", ")}
+  const places=[],sights=[],seen=new Set();let bars=[];
+  for(const e of els){const t=e.tags||{},p=pos(e);if(p.lat==null)continue;
+   if(t.amenity&&/^(bar|pub|biergarten)$/.test(t.amenity)){const k=norm(t.name)+Math.round(p.lat*500)+Math.round(p.lon*500);if(seen.has(k)||t["disused:amenity"])continue;seen.add(k);
+    bars.push({id:e.type+e.id,name:t.name,...p,address:[t["addr:housenumber"],t["addr:street"]].filter(Boolean).join(" "),hours:t.opening_hours||"",serves:servesOSM(t),notable:!!(t.wikidata||t.wikipedia),osm:`https://www.openstreetmap.org/${e.type}/${e.id}`})}
+   else if(t.place)places.push({name:t.name,...p});
+   else sights.push({gid:e.type+e.id,name:t.name,...p,type:sightType(t),score:3+(t.tourism==="attraction"?1:0)+(t.wikipedia||t.wikidata?1.5:0)+(t.historic?.5:0)+(t.tourism==="viewpoint"?.5:0)})}
+  bars=bars.filter(b=>hav(c,b)<=R);
+  if(ys.length)bars=mergeYelp(bars,ys,c,R);
+  for(const b of bars){let best=null,bd=1500;for(const pl of places){const d=hav(b,pl);if(d<bd){bd=d;best=pl}}b.area=best?best.name.slice(0,40):""}
+  found=bars;paintDots();
+  if(bars.length<n)throw new Error(`OpenStreetMap found ${bars.length} bars in your circle, and ${n} holes need ${n}. Make the circle bigger, move it, or pick fewer holes.`);
+  // Ratings: Yelp stars, pulled toward the local average when a bar has few reviews. Without Yelp, all bars score the same,
+  // except a small boost for bars notable enough to have a Wikipedia/Wikidata entry.
+  const rs=bars.filter(b=>b.rating),avg=rs.length?rs.reduce((s,b)=>s+b.rating,0)/rs.length:4,M=30;
+  for(const b of bars)b.adj=b.rating?(b.rating*b.count+avg*M)/(b.count+M):rs.length?avg-.3:(b.notable?4.5:4);
+  let areas=null;if(EUROPE.has(S.cc)){const pop={};for(const b of bars)if(b.area)pop[b.area]=(pop[b.area]||0)+1+Math.log10(1+(b.count||0));const v=Object.values(pop);
    if(v.length>=2){const lo=Math.min(...v),hi=Math.max(...v);areas={};for(const[a,x]of Object.entries(pop))areas[a]=1+4*(hi>lo?(x-lo)/(hi-lo):1)}}
-  const keep={circ:S.circ,place:S.place,sights:[]};const town=bars.map(b=>b.town).filter(Boolean)[0]||"Your course";S=fresh({city:S.place||town,source:"google",bars,areas,lim:{r:R,c:{lat:c.lat,lon:c.lon}}},n);Object.assign(S,keep);S.city=keep.place||town;
-  S.noSights=!$("sightson").checked;
-  if(!S.noSights){$("status").textContent="Looking for landmarks along the way…";try{S.sights=await findSights(g,c,R)}catch(e){S.sights=[]}}
+  const keep={circ:S.circ,place:S.place,cc:S.cc,town:S.town};
+  S=fresh({city:keep.place||"Your course",source:"osm",bars,areas,lim:{r:R,c:{lat:c.lat,lon:c.lon}}},n);Object.assign(S,keep);S.city=keep.town?keep.place:(keep.place||"Your course");
+  S.rated=rs.length>0;S.noSights=!$("sightson").checked;S.sights=S.noSights?[]:sights.filter(x=>hav(c,x)<=R+SIGHT_DETOUR);
   render();$("status").textContent="";tab("course")}
- catch(e){$("status").innerHTML=`<span class="err">${esc(gErr||e.message||"Something went wrong. Try again.")}</span>`}
+ catch(e){$("status").innerHTML=`<span class="err">${esc(e.message||"Something went wrong. Try again.")}</span>`}
  finally{$("go").disabled=false}};
 
 // Course tab: route map
-let cmap=null,cmarks=[],cline=null,iw=null,cmapP=null;
-function drawCourseMap(){const pts=S.course.map(h=>h.bar);if(!gkey||!pts.every(has)){$("cmap").hidden=true;return}$("cmap").hidden=false;
- (cmapP||(cmapP=maps().then(g=>{cmap=new g.Map($("cmap"),{center:{lat:pts[0].lat,lng:pts[0].lon},zoom:15,mapId:CFG.mapId||"DEMO_MAP_ID",gestureHandling:"cooperative",streetViewControl:false,mapTypeControl:false,fullscreenControl:true});iw=new g.InfoWindow();return g}))).then(g=>{
-  for(const m of cmarks)m.map=null;cmarks=[];cline?.setMap(null);const bounds=new g.LatLngBounds();
-  S.course.forEach((h,i)=>{const el=document.createElement("div");el.className="pin"+(i===S.cur?" on":"");el.textContent=i+1;const pos={lat:h.bar.lat,lng:h.bar.lon};bounds.extend(pos);
-   const m=new g.AdvancedMarkerElement({map:cmap,position:pos,content:el,title:`Hole ${i+1}: ${h.bar.name}`,gmpClickable:true});m.addListener("click",()=>openHole(i));cmarks.push(m)});
-  const LS=legSights(),path=[];S.course.forEach((h,i)=>{const x=LS[i];if(x){path.push({lat:x.lat,lng:x.lon});const el=document.createElement("div");el.className="sight";el.textContent="★ "+x.name.slice(0,22);
-   const m=new g.AdvancedMarkerElement({map:cmap,position:{lat:x.lat,lng:x.lon},content:el,title:x.name,gmpClickable:true});m.addListener("click",()=>{iw.setContent(`<div class="iw"><b>★ ${esc(x.name)}</b><br>${x.rating.toFixed(1)} (${x.count.toLocaleString()} reviews)${x.type?" · "+esc(x.type):""}<br>Between holes ${i} and ${i+1}<br><a href="${esc(mapUrl(x))}" target="_blank" rel="noopener">Open in Google Maps</a></div>`);iw.open({map:cmap,anchor:m})});cmarks.push(m)}path.push({lat:h.bar.lat,lng:h.bar.lon})});
-  cline=new g.Polyline({map:cmap,path,strokeColor:"#1d6b3b",strokeOpacity:0,icons:[{icon:{path:"M 0,-1 0,1",strokeOpacity:.9,strokeWeight:4,scale:3},offset:"0",repeat:"14px"}]});
-  cmap.fitBounds(bounds,40)}).catch(e=>{$("cmap").hidden=true})}
-function openHole(i){const h=S.course[i],b=h.bar,prev=S.course[i-1]?.bar;if(!iw)return;
- const x=legSights()[i],dir=prev?legUrl(x?[prev,x,b]:[prev,b]):"";iw.setContent(`<div class="iw"><b>${i+1}. ${esc(b.name)}</b><br>${b.rating?`★ ${b.rating.toFixed(1)} · `:""}${esc(h.drink)}, par ${h.par}<br>${dir?`<a href="${esc(dir)}" target="_blank" rel="noopener">Walk here from hole ${i}</a> · `:""}<a href="${esc(mapUrl(b))}" target="_blank" rel="noopener">Open</a><br><a href="#hole${i}">Show details</a></div>`);
- iw.open({map:cmap,anchor:cmarks[i]})}
-function focusHole(i){if(!cmap){$("hole"+i)?.scrollIntoView({behavior:"smooth"});return}$("cmap").scrollIntoView({behavior:"smooth",block:"center"});cmap.panTo({lat:S.course[i].bar.lat,lng:S.course[i].bar.lon});openHole(i)}
+let cmap=null,clayer=null;
+function drawCourseMap(){const pts=S.course.map(h=>h.bar);if(!window.L||!pts.every(has)){$("cmap").hidden=true;return}$("cmap").hidden=false;
+ if(!cmap){cmap=L.map("cmap",{scrollWheelZoom:false});L.tileLayer(TILES,{maxZoom:19,attribution:ATTR}).addTo(cmap);clayer=L.layerGroup().addTo(cmap)}
+ clayer.clearLayers();const LS=legSights(),path=[];
+ S.course.forEach((h,i)=>{const x=LS[i];if(x){path.push([x.lat,x.lon]);L.marker([x.lat,x.lon],{icon:L.divIcon({className:"",html:`<div class="sight">★ ${esc(x.name.slice(0,22))}</div>`,iconSize:null,iconAnchor:[10,12]})}).bindPopup(`<div class="iw"><b>★ ${esc(x.name)}</b><br>${esc(x.type)}<br>Between holes ${i} and ${i+1}<br><a href="${esc(mapUrl(x))}" target="_blank" rel="noopener">Open in Google Maps</a></div>`).addTo(clayer)}
+  path.push([h.bar.lat,h.bar.lon]);
+  h.mk=L.marker([h.bar.lat,h.bar.lon],{icon:L.divIcon({className:"",html:`<div class="pin${i===S.cur?" on":""}">${i+1}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:`Hole ${i+1}: ${h.bar.name}`}).bindPopup(()=>holePopup(i)).addTo(clayer)});
+ L.polyline(path,{color:"#1d6b3b",weight:4,dashArray:"2 9",lineCap:"round"}).addTo(clayer);
+ setTimeout(()=>{cmap.invalidateSize();cmap.fitBounds(L.latLngBounds(path),{padding:[30,30]})},60)}
+function holePopup(i){const h=S.course[i],b=h.bar,prev=S.course[i-1]?.bar,x=legSights()[i],dir=prev?legUrl(x?[prev,x,b]:[prev,b]):"";
+ return`<div class="iw"><b>${i+1}. ${esc(b.name)}</b><br>${b.rating?`★ ${b.rating.toFixed(1)} on Yelp · `:""}${esc(h.drink)}, par ${h.par}<br>${dir?`<a href="${esc(dir)}" target="_blank" rel="noopener">Walk here from hole ${i}</a> · `:""}<a href="${esc(mapUrl(b))}" target="_blank" rel="noopener">Open</a><br><a href="#hole${i}">Show details</a></div>`}
+function focusHole(i){const h=S.course[i];if(!cmap||!h.mk){$("hole"+i)?.scrollIntoView({behavior:"smooth"});return}$("cmap").scrollIntoView({behavior:"smooth",block:"center"});cmap.setView([h.bar.lat,h.bar.lon],Math.max(cmap.getZoom(),16));h.mk.openPopup()}
 
 $("penlist").innerHTML=PENTXT.map(([a,b])=>`<li>${esc(a)}: <b>${esc(b)}</b></li>`).join("");
 $("bonlist").innerHTML=BONTXT.map(([a,b])=>`<li>${esc(a)}: <b>${esc(b)}</b></li>`).join("");

@@ -1,48 +1,63 @@
 # Pub golf
 
-A phone-friendly pub golf planner. Search for a place, drag a circle on a Google map, and it builds a 6 to 18 hole bar crawl from real Google Maps bars inside the circle:
+A phone-friendly pub golf planner. Search for a place, drag a circle on the map, and it builds a 6 to 18 hole bar crawl from real bars inside the circle:
 
-- **Course choice:** 70% Google star rating and 30% short walks. In European cities the 30% goes to visiting the most popular neighbourhoods in the circle instead.
-- **Ratings:** bars with only a few reviews are pulled toward the local average.
-- **Drinks:** every hole's drink is one Google says that bar serves, with its par.
-- **Landmarks:** a well-reviewed landmark less than about 4 minutes out of the way between two holes is added to the walk.
-- **Route:** a map of the course, plus Google Maps walking directions through every stop in order.
+- **Map and bars:** from [OpenStreetMap](https://www.openstreetmap.org/). Free, no key needed.
+- **Star ratings:** from Yelp. Optional; see step 2.
+- **Course choice:** 70% Yelp rating and 30% short walks. In European cities, the 30% goes to visiting the most popular neighbourhoods in the circle instead. Bars with only a few reviews are pulled toward the local average.
+- **Drinks:** every hole gets a drink with its par. If OpenStreetMap says a bar doesn't serve that drink, the hole gets a different one.
+- **Landmarks:** an attraction, monument, viewpoint or historic site that's less than about 4 minutes out of the way between two holes is added to the walk.
+- **Route:** a map of the course, plus Google Maps walking directions through every stop in order. These are just links and need no Google key.
 - **Scorecard:** strokes, penalties and a leaderboard. Scores are saved on the phone.
 
-## Setup
-
-### 1. Turn on the website (GitHub Pages)
+## 1. Turn on the website (required, free)
 
 1. In this repository on GitHub, open **Settings → Pages**.
 2. Under **Build and deployment**, set **Source** to **Deploy from a branch**, the branch to **main** and the folder to **/ (root)**, then click **Save**.
 3. After a minute the site is live at **https://slacamera44-pixel.github.io/Pubgolf/**
 
-### 2. Get a Google Maps API key
+That's enough to play. Without step 2, courses are chosen on walking distance and neighbourhoods. Bars notable enough to have a Wikipedia entry get a small boost.
 
-1. Go to <https://console.cloud.google.com/>, sign in, and create a project, for example "Pub golf".
-2. Set up billing for the project, under **Billing**. Google needs a card on file, but each API has a free monthly allowance. See <https://mapsplatform.google.com/pricing/> for the current limits.
-3. Open **APIs & Services → Library** and enable:
-   - **Maps JavaScript API**
-   - **Places API (New)**
-4. Open **APIs & Services → Credentials → Create credentials → API key**.
-5. Click the new key to restrict it:
-   - **Application restrictions:** **Websites**. Add `https://slacamera44-pixel.github.io/*`.
-   - **API restrictions:** **Restrict key**. Tick Maps JavaScript API and Places API (New).
-   - Click **Save**.
-6. Optional: under **Billing → Budgets & alerts**, set a small monthly budget, such as $5, so Google emails you if usage ever climbs.
+## 2. Add Yelp star ratings (optional)
 
-### 3. Add the key to the site
+Yelp's API key has to stay secret, and Yelp doesn't allow web pages to call it directly. So the site asks a tiny "proxy" you run on Cloudflare's free Workers plan, and the proxy asks Yelp.
 
-Choose one:
+### a. Get a Yelp API key
 
-- **For everyone (recommended):** on GitHub, open `config.js`, click the pencil icon, paste the key between the quotes after `googleMapsApiKey:`, and commit. Maps keys are meant to be visible in web pages. The website restriction from step 2.5 is what stops other sites using it.
-- **Just on your phone:** open the site, go to **New**, and paste the key into the box that appears. It's saved in that browser only.
+1. Go to <https://www.yelp.com/developers> and sign in or create an account.
+2. Create an app to get a **Yelp Fusion API key**.
+3. Check Yelp's current plans and limits on that site. API access may be a free trial followed by a paid plan.
 
-## What each course build uses
+### b. Create the proxy on Cloudflare (free)
 
-Each build makes up to 7 bar searches, or 1 for circles of 900 m or less, plus 1 landmark search, against Places API (New). The fields asked for (ratings, opening hours, beer, wine and cocktails) are billed at Google's higher Places tiers. Check your usage in the Google Cloud console if you build lots of courses.
+1. Sign up at <https://dash.cloudflare.com/sign-up>. No card is needed for the free Workers plan.
+2. Go to **Workers & Pages → Create → Create Worker**, name it `pubgolf-yelp`, and click **Deploy**.
+3. Click **Edit code**, delete everything there, paste in the whole of [`yelp-proxy/worker.js`](yelp-proxy/worker.js) from this repository, and click **Deploy**.
+4. Go to the worker's **Settings → Variables and secrets → Add**:
+   - **Type:** Secret
+   - **Name:** `YELP_API_KEY`
+   - **Value:** your Yelp API key
+   - Save, then deploy again if asked.
+5. Copy the worker's address, which looks like `https://pubgolf-yelp.YOURNAME.workers.dev`.
+
+The proxy only answers bar searches from your site (`https://slacamera44-pixel.github.io`), and caches answers for an hour to save your Yelp allowance. If you host the site somewhere else, add a variable `ALLOWED_ORIGIN` with that site's address.
+
+### c. Point the site at the proxy
+
+On GitHub, open `config.js`, click the pencil icon, paste the worker address between the quotes after `yelpProxyUrl:`, and commit. A minute later the site shows Yelp stars.
+
+## Fair use
+
+The site uses free public services, so it's built to be gentle with them:
+
+- Place search uses [Nominatim](https://nominatim.org/), and only when you press **Search**.
+- Bars and landmarks come from one [Overpass](https://overpass-api.de/) request per course.
+- Map tiles come from the [OpenStreetMap tile servers](https://operations.osmfoundation.org/policies/tiles/).
+
+This is fine for a group of friends. For heavy public use, switch to a commercial tile and search provider.
 
 ## Files
 
 - `index.html`: the whole app.
-- `config.js`: your Google Maps API key and map ID.
+- `config.js`: the optional Yelp proxy address.
+- `yelp-proxy/worker.js`: the Cloudflare Worker that talks to Yelp.
